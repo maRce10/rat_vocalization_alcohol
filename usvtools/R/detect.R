@@ -1,12 +1,54 @@
+.usv_list <- function(files, recursive = FALSE) {
+  if (length(files) == 1 && dir.exists(files)) {
+    files <- list.files(files, pattern = "\\.(wav|flac|aif|aiff|w64|rf64)$", ignore.case = TRUE, full.names = TRUE, recursive = recursive)
+    files <- files[!grepl("/convertidas_250kHz/", files, fixed = TRUE)]   # copies made by usv_homogenize() are found from their originals
+  }
+  files <- normalizePath(files, winslash = "/", mustWork = TRUE)
+  if (!length(files)) stop("No hay grabaciones (wav, flac o aiff)")
+  files
+}
+
+#' Check the sampling rate of the recordings
+#'
+#' The models were trained with recordings at 250 kHz and only analyze recordings at that sampling rate. This lists
+#' each recording with its status: \code{listo} (250 kHz; recordings with several channels are analyzed with the
+#' first channel), \code{convertido} (a 250-kHz copy made by \code{usv_homogenize()} exists and is analyzed instead),
+#' \code{convertir} (must be homogenized with \code{usv_homogenize()}) or \code{no_se_puede} (below 150 kHz or
+#' unreadable; \code{motivo} says why).
+#' @param files paths of the recordings, or a folder.
+#' @param recursive logical; when \code{files} is a folder, include its subfolders.
+#' @return a data frame with one row per recording (original, frecuencia_Hz, canales, estado, analizar, motivo).
+#' @export
+usv_check_format <- function(files, recursive = FALSE) {
+  .usv_py()$check_files(files = as.list(.usv_list(files, recursive)), channel = 1L)
+}
+
+#' Homogenize recordings to 250 kHz
+#'
+#' Writes a 250-kHz copy (first channel, 16-bit FLAC) of every recording that is not at 250 kHz, in a subfolder
+#' \code{convertidas_250kHz} next to each original, with a \code{conversion.csv}. The originals are not modified and
+#' recordings already at 250 kHz are not copied. \code{usv_detect()} then analyzes the copies automatically.
+#' @inheritParams usv_check_format
+#' @param progress optional function(i, n, message) called to report progress.
+#' @return invisibly, the result of \code{usv_check_format()} after converting.
+#' @export
+usv_homogenize <- function(files, recursive = FALSE, progress = NULL) {
+  if (is.null(progress)) progress <- function(i, n, msg) message(msg)
+  invisible(.usv_py()$homogenize(files = as.list(.usv_list(files, recursive)), channel = 1L, progress = progress))
+}
+
 #' Detect and classify 50-kHz USVs in recordings
 #'
-#' Applies the detection and classification models to each recording (wav, flac or aiff; ideally 250 kHz) and writes,
+#' Applies the detection and classification models to each recording (wav, flac or aiff at 250 kHz) and writes,
 #' in \code{out_dir}, one Raven selection table per recording (\code{<name>.Table.1.selections.txt},
-#' one row per USV with its subtype) and \code{all_calls.csv} (all recordings together).
+#' one row per USV with its subtype; only the header if there are no USVs) and \code{all_calls.csv}.
 #' If \code{summary = TRUE} it also writes \code{subtype_counts.csv} and \code{subtype_proportions.csv}
 #' (number and proportion of USVs of each subtype per recording).
+#' Only recordings at 250 kHz are analyzed: if any recording is at another sampling rate, nothing is analyzed and
+#' you are asked to run \code{usv_homogenize()} first (copies already made by it are used automatically).
+#' In recordings with several channels the first channel is analyzed.
 #'
-#' @param files paths of the recordings, or a folder (all wav / flac files inside it are analyzed).
+#' @param files paths of the recordings, or a folder.
 #' @param out_dir output folder.
 #' @param summary logical; also write the per-recording summary (calls per subtype, calls per minute).
 #' @param classify logical; FALSE = detection only (fast light detector of whole calls, no subtypes;
@@ -14,36 +56,33 @@
 #' @param mode "accurate" (ensemble of all models, best performance) or "fast" (one model, about 4 times faster).
 #' @param recursive logical; when \code{files} is a folder, include its subfolders.
 #' @param max_minutes analyze only the first minutes of each recording (NULL = whole recording).
-#' @param resample logical; recordings at other sampling rates (>= 150 kHz) are resampled to 250 kHz before
-#'   the analysis (listed in \code{ajustes_de_formato.csv}). If FALSE, they are skipped with an error. Below 230 kHz
-#'   part of the 30-115 kHz band used by the models is missing and some high-pitched calls can be lost.
-#' @param channel channel used in multichannel recordings: a number (1 = first) or \code{"mean"} (average of all
-#'   channels). Mono recordings are always read as they are.
 #' @param progress optional function(i, n, message) called to report progress.
 #' @return invisibly, a list with the output paths, the number of recordings analyzed and any errors.
 #' @export
 usv_detect <- function(files, out_dir, summary = TRUE, classify = TRUE, mode = c("accurate", "fast"), recursive = FALSE,
-                       max_minutes = NULL, resample = TRUE, channel = 1, progress = NULL) {
+                       max_minutes = NULL, progress = NULL) {
   mode <- match.arg(mode)
-  if (length(files) == 1 && dir.exists(files))
-    files <- list.files(files, pattern = "\\.(wav|flac|aif|aiff|w64|rf64)$", ignore.case = TRUE, full.names = TRUE, recursive = recursive)
-  files <- normalizePath(files, winslash = "/", mustWork = TRUE)
-  if (!length(files)) stop("No hay grabaciones (wav, flac o aiff) para analizar")
+  chk <- usv_check_format(files, recursive)
+  bad <- chk[chk$estado == "no_se_puede", ]; conv <- chk[chk$estado == "convertir", ]
+  if (nrow(bad)) stop(sprintf("%d grabaciones no se pueden analizar (quítelas):\n%s", nrow(bad),
+                              paste0("  ", basename(bad$original), ": ", bad$motivo, collapse = "\n")), call. = FALSE)
+  if (nrow(conv)) stop(sprintf(paste0("%d de %d grabaciones no están a 250 kHz (%s). Los modelos solo analizan grabaciones a 250 kHz: ",
+                                      "homogeneícelas primero con usv_homogenize() (guarda copias a 250 kHz en subcarpetas ",
+                                      "convertidas_250kHz; los originales no se modifican)."),
+                               nrow(conv), nrow(chk), paste(utils::head(basename(conv$original), 5), collapse = ", ")), call. = FALSE)
   dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
   if (is.null(progress)) progress <- function(i, n, msg) message(msg)
-  py <- .usv_py()
-  res <- py$run(files = as.list(files), out_dir = normalizePath(out_dir, winslash = "/"), model_dir = usv_models_dir(),
-                summary = summary, combined = TRUE, classify = classify, n_models = if (mode == "fast") 1L else NULL,
-                max_seconds = if (!is.null(max_minutes) && max_minutes > 0) max_minutes * 60 else NULL,
-                resample = resample, channel = if (identical(channel, "mean")) "mean" else as.integer(channel),
-                progress = progress)
+  res <- .usv_py()$run(files = as.list(chk$analizar), out_dir = normalizePath(out_dir, winslash = "/"), model_dir = usv_models_dir(),
+                       summary = summary, combined = TRUE, classify = classify, n_models = if (mode == "fast") 1L else NULL,
+                       max_seconds = if (!is.null(max_minutes) && max_minutes > 0) max_minutes * 60 else NULL,
+                       resample = FALSE, channel = 1L, progress = progress)
   invisible(res)
 }
 
 #' Convert recordings to the format used by the models
 #'
-#' Writes copies of the recordings as 250 kHz, mono, 16-bit FLAC files in \code{out_dir} (e.g. to check them in
-#' Raven), plus \code{conversion.csv} with the original format of each file. The originals are not modified.
+#' Writes copies of all the recordings as 250 kHz, mono, 16-bit FLAC files in one folder, \code{out_dir} (e.g. to check them in
+#' Raven; to prepare recordings for the analysis use \code{usv_homogenize()}), plus \code{conversion.csv} with the original format of each file. The originals are not modified.
 #' @param files paths of the recordings, or a folder.
 #' @param out_dir output folder (must be different from the folder of the originals).
 #' @param channel channel used in multichannel recordings (number or \code{"mean"}).
@@ -51,9 +90,7 @@ usv_detect <- function(files, out_dir, summary = TRUE, classify = TRUE, mode = c
 #' @return invisibly, a data frame with one row per recording.
 #' @export
 usv_convert <- function(files, out_dir, channel = 1, recursive = FALSE) {
-  if (length(files) == 1 && dir.exists(files))
-    files <- list.files(files, pattern = "\\.(wav|flac|aif|aiff|w64|rf64)$", ignore.case = TRUE, full.names = TRUE, recursive = recursive)
-  files <- normalizePath(files, winslash = "/", mustWork = TRUE)
+  files <- .usv_list(files, recursive)
   dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
   res <- .usv_py()$convert(files = as.list(files), out_dir = normalizePath(out_dir, winslash = "/"),
                            channel = if (identical(channel, "mean")) "mean" else as.integer(channel))

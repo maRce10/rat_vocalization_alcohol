@@ -108,11 +108,22 @@ Prueba con una grabación de C3188 de 3 minutos, analizada tal cual a 250 kHz y 
 
 Tiempos aproximados en una computadora sin tarjeta gráfica, para una grabación de 15 min: Preciso unos 10 min, Rápido unos 2.5 min, Solo detectar alrededor de 1 min.
 
+### Contar VUS (paso a paso)
+
+1. Abra **Analizar VUS** y agregue las grabaciones con **Agregar carpeta...** (marque *incluir subcarpetas* si están en varias carpetas).
+2. Si el programa avisa que hay grabaciones que no están a 250 kHz, presione **Sí** para homogeneizarlas. Espere a que termine; el mensaje debajo de la lista debe quedar en verde. Si alguna queda con ✗, quítela de la lista con **Quitar seleccionadas**.
+3. En **2. Carpeta donde guardar los resultados**, presione **Escoger...**.
+4. En **3. Opciones** escoja **Solo detectar** y **Anotaciones y resumen por grabación**. Deje *Analizar solo los primeros … minutos* en 0, o ponga el mismo número de minutos para todas las sesiones si quiere compararlas con la misma duración.
+5. Presione **Analizar** y, al terminar, **Abrir la carpeta de resultados**.
+6. Los conteos están en `call_counts.csv`: número de VUS, minutos analizados y **VUS por minuto** de cada grabación. Para revisar las detecciones, abra cada grabación en Raven con su tabla `<grabación>.Table.1.selections.txt`.
+
+Con grabaciones que originalmente estaban por debajo de 230 kHz (por ejemplo, 192 kHz), "Solo detectar" puede encontrar menos VUS (−14 % en la prueba de arriba). Si necesita conteos comparables, use **Detectar y clasificar** con el modelo **Preciso** y tome el total de `subtype_counts.csv`, que también trae VUS por minuto. No compare directamente conteos de grabaciones hechas a distintas frecuencias de muestreo.
+
 ## Resultados
 
 | Archivo | Contenido |
 |---|---|
-| `<grabación>.Table.1.selections.txt` | Tabla de selección de Raven: una fila por VUS, con inicio, fin y, si se clasificó, subtipo, secuencia de sub-unidades y confianza |
+| `<grabación>.Table.1.selections.txt` | Tabla de selección de Raven (solo encabezados si no hubo detecciones): una fila por VUS, con inicio, fin y, si se clasificó, subtipo, secuencia de sub-unidades y confianza |
 | `all_calls.csv` | Todas las VUS de todas las grabaciones |
 | `subtype_counts.csv` | VUS de cada subtipo por grabación, total, minutos analizados y VUS por minuto (opción resumen) |
 | `subtype_proportions.csv` | Proporción de cada subtipo por grabación (opción resumen) |
@@ -154,13 +165,13 @@ Los datos de entrenamiento curados (grabaciones de C3188 y del proyecto anterior
 
 ## Uso desde R
 
-El mismo motor está disponible en el paquete de R **usvtools** (carpeta `usvtools/`):
+El mismo motor está disponible en el paquete de R **usvtools** (carpeta `usvtools/`). Funciona igual que el programa: `usv_detect()` no analiza nada si alguna grabación no está a 250 kHz y pide homogeneizarlas antes; las copias hechas con `usv_homogenize()` se usan automáticamente.
 
 ```r
-usvtools::usv_detect("carpeta/con/grabaciones", "carpeta/resultados", summary = TRUE,
-                     resample = TRUE, channel = 1)           # channel = "mean" para promediar canales
-usvtools::usv_convert("carpeta/con/grabaciones", "carpeta/convertidas")   # copias a 250 kHz FLAC mono
-usvtools::usv_app()                                          # interfaz en el navegador
+usvtools::usv_check_format("carpeta/con/grabaciones")   # frecuencia de cada grabación y si hay que homogeneizarla
+usvtools::usv_homogenize("carpeta/con/grabaciones")     # copias a 250 kHz en subcarpetas convertidas_250kHz
+usvtools::usv_detect("carpeta/con/grabaciones", "carpeta/resultados", summary = TRUE)
+usvtools::usv_app()                                     # interfaz en el navegador (mismo flujo que el programa)
 ```
 
 ## Cómo se genera el instalador

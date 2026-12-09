@@ -10,8 +10,9 @@ INSTALACIÓN (una sola vez por computadora, con internet)
 
 USO
  1. Doble clic en "Analizar VUS". Se abre una ventana negra (no la cierre) y el programa en el navegador.
- 2. Escoja las grabaciones (archivos o una carpeta completa; wav, flac o aiff; idealmente a 250 kHz).
-    Deje activado "Ajustar automáticamente..." para analizar grabaciones a otras frecuencias (ver FORMATO).
+ 2. Escoja las grabaciones (archivos o una carpeta completa; wav, flac o aiff a 250 kHz). El programa revisa en ese
+    momento la frecuencia de muestreo. Si alguna no está a 250 kHz, avisa: presione "Homogeneizar ahora" (o el botón
+    "Homogeneizar (convertir a 250 kHz)"). Siga cuando el mensaje esté en verde (ver FORMATO).
  3. Escoja la carpeta donde guardar los resultados.
  4. Escoja el análisis: detectar y clasificar en subtipos, o solo detectar (contar VUS; cerca de 1 min por grabación
     sin tarjeta gráfica). Escoja si quiere solo las anotaciones o también el resumen de subtipos por grabación, y el modelo
@@ -22,21 +23,22 @@ USO
 FORMATO DE LAS GRABACIONES
  - Los modelos se entrenaron con grabaciones a 250 kHz (banda de 30-115 kHz).
  - Formatos: wav, flac, aiff (también w64, rf64). Cualquier profundidad de bits y duración.
- - Otras frecuencias de muestreo (150 kHz o más) se remuestrean a 250 kHz si la opción de ajuste automático está
-   activa (por defecto). Por debajo de 230 kHz falta parte de la banda (p. ej. sobre 96 kHz a 192 kHz) y se pueden
-   perder llamadas muy agudas: interprete esos resultados con cautela. Menos de 150 kHz: no se analiza.
- - Grabaciones de varios canales: se usa el canal escogido (1 por defecto) o el promedio de los canales.
- - Cada grabación ajustada queda anotada en ajustes_de_formato.csv.
- - usv_convert() (o el botón "Convertir todas a 250 kHz..." del programa de Windows) guarda copias de todas las grabaciones
-   a 250 kHz, FLAC, un canal, en otra carpeta (respeta subcarpetas; detalle en conversion.csv). Los originales no se tocan.
+ - Solo se analizan grabaciones a 250 kHz, la frecuencia de todas las grabaciones de entrenamiento. Si alguna está a
+   otra frecuencia, no se analiza nada hasta homogeneizarlas.
+ - Homogeneizar (botón del programa, o usv_homogenize() en R) guarda una copia a 250 kHz (primer canal, FLAC) de cada
+   grabación que no está a 250 kHz, en una subcarpeta "convertidas_250kHz" junto al original, con conversion.csv.
+   Los originales no se modifican; al analizar se usan las copias automáticamente. Mínimo 150 kHz.
+ - Por debajo de 230 kHz falta parte de la banda (p. ej. sobre 96 kHz a 192 kHz) y se pueden perder llamadas muy
+   agudas aunque se homogeneice: interprete esos resultados con cautela y, de ser posible, grabe a 250 kHz.
+ - Grabaciones de varios canales: se analiza el primer canal (no hace falta convertirlas).
 
 RESULTADOS (en la carpeta escogida)
- <grabación>.Table.1.selections.txt  tabla de selección de Raven: una fila por vocalización con su subtipo
+ <grabación>.Table.1.selections.txt  tabla de selección de Raven: una fila por vocalización con su subtipo (solo encabezados si no hay)
  all_calls.csv                        todas las vocalizaciones de todas las grabaciones
  subtype_counts.csv                   número de vocalizaciones de cada subtipo por grabación (opción resumen)
  subtype_proportions.csv              proporción de cada subtipo por grabación (opción resumen)
  call_counts.csv                      número de VUS y VUS por minuto por grabación (opción "Solo detectar" + resumen)
- ajustes_de_formato.csv               grabaciones remuestreadas o de las que se usó un canal (si las hay)
+ ajustes_de_formato.csv               grabaciones de varios canales (se analizó el canal 1), si las hay
  errors.csv                           grabaciones que no se pudieron analizar (si las hay)
 
 DESEMPEÑO (18 grabaciones independientes): detecta el 94% de las vocalizaciones; el 91% de las detecciones
@@ -46,5 +48,6 @@ Las proporciones de subtipos por grabación coinciden en un 96% con la clasifica
 0,87 en grabaciones con burucha y 0,77 en grabaciones sin burucha (campo abierto) de otro proyecto.
 Los subtipos compuestos poco frecuentes deben interpretarse con cautela.
 
-Uso desde R:  usvtools::usv_detect("carpeta/con/grabaciones", "carpeta/resultados", summary = TRUE, resample = TRUE, channel = 1)
-              usvtools::usv_convert("carpeta/con/grabaciones", "carpeta/convertidas")
+Uso desde R:  usvtools::usv_check_format("carpeta/con/grabaciones")        # frecuencia de cada grabación y qué falta
+              usvtools::usv_homogenize("carpeta/con/grabaciones")          # copias a 250 kHz de las que no lo están
+              usvtools::usv_detect("carpeta/con/grabaciones", "carpeta/resultados", summary = TRUE)

@@ -16,9 +16,9 @@ ui <- fluidPage(
           actionButton("pick_folder", "Escoger una carpeta...", icon = icon("folder-open")),
           checkboxInput("recursive", "Incluir subcarpetas", FALSE),
           actionButton("clear", "Quitar todo", class = "btn-sm"),
-          p(class = "muted", "Grabaciones wav, flac o aiff, idealmente a 250 kHz."),
-          checkboxInput("resample", "Ajustar automáticamente las grabaciones que no estén a 250 kHz (remuestrear; mínimo 150 kHz)", TRUE),
-          selectInput("channel", "Canal a usar en grabaciones de varios canales", c("1" = "1", "2" = "2", "3" = "3", "4" = "4", "promedio de los canales" = "mean"), "1", width = "320px")),
+          p(class = "muted", "Grabaciones wav, flac o aiff a 250 kHz. El formato se revisa al agregarlas; las que no estén a 250 kHz hay que homogeneizarlas. En grabaciones de varios canales se analiza el primero."),
+          uiOutput("fmt"),
+          actionButton("homog", "Homogeneizar (convertir a 250 kHz)", icon = icon("wave-square"))),
       div(class = "step", h4("2. Carpeta donde guardar los resultados"),
           actionButton("pick_out", "Escoger carpeta...", icon = icon("folder")),
           verbatimTextOutput("out_dir", placeholder = TRUE)),
@@ -46,39 +46,67 @@ ui <- fluidPage(
 server <- function(input, output, session) {
   f0 <- getShinyOption("usv_files"); o0 <- getShinyOption("usv_out")
   rv <- reactiveValues(files = if (length(f0)) normalizePath(f0, winslash = "/") else character(0),
-                       out = if (length(o0)) o0 else NA_character_, summary = NULL, msg = NULL)
+                       out = if (length(o0)) o0 else NA_character_, summary = NULL, msg = NULL, chk = NULL)
+  review <- function() {
+    rv$chk <- if (length(rv$files)) tryCatch(usvtools::usv_check_format(rv$files), error = function(e) NULL) else NULL
+    if (!is.null(rv$chk) && any(rv$chk$estado == "convertir"))
+      showModal(modalDialog(title = "Hay que homogeneizar",
+        sprintf("%d de %d grabaciones no están a 250 kHz. Los modelos se entrenaron con grabaciones a 250 kHz y solo analizan grabaciones a esa frecuencia. Al homogeneizar se guardan copias a 250 kHz en una subcarpeta convertidas_250kHz junto a cada original (los originales no se modifican).",
+                sum(rv$chk$estado == "convertir"), nrow(rv$chk)),
+        footer = tagList(modalButton("Después"), actionButton("homog2", "Homogeneizar ahora", class = "btn-primary"))))
+  }
   session$onSessionEnded(function() stopApp())
   add <- function(f) {
     f <- f[!is.na(f) & grepl("\\.(wav|flac|aif|aiff|w64|rf64)$", f, ignore.case = TRUE)]
-    rv$files <- unique(c(rv$files, normalizePath(f, winslash = "/")))
+    f <- f[!grepl("/convertidas_250kHz/", f, fixed = TRUE)]
+    rv$files <- unique(c(rv$files, normalizePath(f, winslash = "/"))); review()
   }
+  do_homog <- function() {
+    removeModal()
+    if (is.null(rv$chk) || !any(rv$chk$estado == "convertir")) { showNotification("No hay grabaciones que homogeneizar"); return() }
+    withProgress(message = "Homogeneizando...", value = 0,
+                 usvtools::usv_homogenize(rv$files, progress = function(i, n, msg) setProgress(value = i / max(n, 1), message = msg)))
+    review()
+  }
+  observeEvent(input$homog, do_homog()); observeEvent(input$homog2, do_homog())
+  output$fmt <- renderUI({
+    k <- rv$chk; if (is.null(k)) return(NULL)
+    nc <- sum(k$estado == "convertir"); nb <- sum(k$estado == "no_se_puede")
+    if (nc + nb == 0) div(class = "text-success", strong(sprintf("Las %d grabaciones están a 250 kHz: listas para analizar.", nrow(k))))
+    else div(class = "text-danger", strong(paste(c(if (nc) sprintf("%d no están a 250 kHz: presione Homogeneizar.", nc),
+                                                   if (nb) sprintf("%d no se pueden analizar (quite todo y escoja otras).", nb)), collapse = " ")))
+  })
   observeEvent(input$pick_files, add(choose_files()))
   observeEvent(input$pick_folder, {
     d <- choose_dir("Seleccione la carpeta con las grabaciones")
     if (!is.na(d)) add(list.files(d, pattern = "\\.(wav|flac|aif|aiff|w64|rf64)$", ignore.case = TRUE, full.names = TRUE, recursive = input$recursive))
   })
-  observeEvent(input$clear, { rv$files <- character(0); rv$summary <- NULL; rv$msg <- NULL })
+  observeEvent(input$clear, { rv$files <- character(0); rv$summary <- NULL; rv$msg <- NULL; rv$chk <- NULL })
   observeEvent(input$pick_out, { d <- choose_dir("Seleccione la carpeta de resultados"); if (!is.na(d)) rv$out <- d })
   output$out_dir <- renderText(if (is.na(rv$out)) "(sin escoger)" else rv$out)
   output$n_files <- renderText(sprintf("Grabaciones escogidas: %d", length(rv$files)))
   output$files_tbl <- renderTable({
     if (!length(rv$files)) return(NULL)
     n <- length(rv$files); k <- utils::head(seq_len(n), 15)
-    d <- data.frame(Archivo = basename(rv$files[k]), Carpeta = dirname(rv$files[k]),
-                    `Tamaño (MB)` = round(file.size(rv$files[k]) / 1e6), check.names = FALSE)
-    if (n > 15) d <- rbind(d, data.frame(Archivo = sprintf("... y %d más", n - 15), Carpeta = "", `Tamaño (MB)` = NA, check.names = FALSE))
+    est <- if (is.null(rv$chk)) rep("", n) else c(listo = "✓ lista", convertido = "✓ copia a 250 kHz", convertir = "⚠ homogeneizar",
+                                                   no_se_puede = "✗ no se puede")[rv$chk$estado]
+    hz <- if (is.null(rv$chk)) rep(NA, n) else rv$chk$frecuencia_Hz
+    d <- data.frame(Archivo = basename(rv$files[k]), Carpeta = dirname(rv$files[k]), `kHz` = hz[k] / 1000,
+                    Estado = est[k], check.names = FALSE)
+    if (n > 15) d <- rbind(d, data.frame(Archivo = sprintf("... y %d más", n - 15), Carpeta = "", kHz = NA, Estado = "", check.names = FALSE))
     d
   }, striped = TRUE, na = "")
 
   observeEvent(input$go, {
     if (!length(rv$files)) { showNotification("Escoja primero las grabaciones", type = "error"); return() }
     if (is.na(rv$out)) { showNotification("Escoja la carpeta donde guardar los resultados", type = "error"); return() }
+    if (!is.null(rv$chk) && any(rv$chk$estado != "listo" & rv$chk$estado != "convertido")) {
+      showNotification("Hay grabaciones que no están a 250 kHz: homogeneícelas antes de analizar", type = "error"); review(); return() }
     rv$summary <- NULL; rv$msg <- NULL
     t0 <- Sys.time()
     res <- withProgress(message = "Preparando...", value = 0, {
       tryCatch(usvtools::usv_detect(rv$files, rv$out, summary = input$what == "sum", classify = input$task == "classify", mode = input$mode,
                                     max_minutes = if (isTRUE(input$max_min > 0)) input$max_min else NULL,
-                                    resample = isTRUE(input$resample), channel = input$channel,
                                     progress = function(i, n, msg) setProgress(value = i / max(n, 1), message = msg)),
                error = function(e) e)
     })
