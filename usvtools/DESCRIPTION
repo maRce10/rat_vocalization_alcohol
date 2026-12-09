@@ -1,0 +1,16 @@
+Package: usvtools
+Type: Package
+Title: Automatic Detection and Classification of Rat 50-kHz Ultrasonic Vocalizations
+Version: 0.2.0
+Authors@R: person("Marcelo", "Araya-Salas", role = c("aut", "cre"), email = "marcelo.araya@ucr.ac.cr")
+Description: Detects 50-kHz ultrasonic vocalizations (USVs) of rats in recordings (250 kHz, other rates resampled) and classifies
+    them into 8 subtypes (flat, trill, complex, step-flat, step-flat trills, step-trills trills,
+    complex-flat, complex-trills) with deep learning models (ensemble of a frame detector and two
+    convolutional networks). Includes a point-and-click interface (Shiny) for laboratory use.
+    Developed in project C3188 (Centro de Investigación en Neurociencias, Universidad de Costa Rica).
+License: GPL (>= 2)
+Encoding: UTF-8
+Depends: R (>= 4.1)
+Imports: reticulate (>= 1.30), shiny, tools, utils
+Suggests: tcltk
+SystemRequirements: Python (>= 3.9) with torch, torchvision, numpy, scipy, pandas, soundfile (installed by usv_install())
