@@ -100,6 +100,14 @@ Evaluado en 18 grabaciones de prueba independientes de C3188, que no se usaron p
 - Subtipo correcto en el 85 % de los casos (flat 81 %, trill 85 %, subtipos compuestos 29–77 %). Los subtipos compuestos poco frecuentes deben interpretarse con cautela.
 - Las proporciones de subtipos por grabación coinciden en un 96 % (mediana) con la clasificación manual.
 
+**Solo detectar** (detector liviano, una llamada se cuenta como acierto si se solapa al menos 50 % con la anotada):
+
+| Grabaciones de prueba | Detecta | Detecciones reales | F1 |
+|---|---|---|---|
+| C3188 (con burucha, 18 grabaciones) | 91 % | 93 % | 0.92 |
+| Proyecto anterior, con burucha (11 grabaciones) | 90 % | 85 % | 0.87 |
+| Proyecto anterior, sin burucha (campo abierto, 4 grabaciones) | 85 % | 71 % | 0.77 |
+
 ## Modelos
 
 Los modelos están en `usvtools/dist/modelos_usv/` y se incluyen dentro del instalador:
@@ -107,7 +115,7 @@ Los modelos están en `usvtools/dist/modelos_usv/` y se incluyen dentro del inst
 | Archivos | Modelo |
 |---|---|
 | `full{0-3}_det.pt`, `full{0-3}_sub.pt`, `full{0-3}_call.pt` | Ensamble de 4 juegos: detector de sub-unidades (CNN + GRU), CNN de sub-unidades y CNN de la llamada completa |
-| `detector_liviano_1.pt`, `detector_liviano_2.pt`, `detector_liviano.json` | Detector liviano de llamadas completas (filtro 30–115 kHz) y sus umbrales, para "Solo detectar" |
+| `detector_liviano_1.pt`, `detector_liviano_2.pt`, `detector_liviano.json` | Detector liviano de llamadas completas (filtro 30–115 kHz) y sus umbrales, para "Solo detectar". Es un solo modelo para grabaciones **con y sin burucha**: se entrenó con el set curado (C3188 y grabaciones del proyecto anterior en jaula con burucha y en campo abierto sin burucha) |
 | `usvtools/inst/python/rule_lookup.json` | Reglas de secuencia de sub-unidades → subtipo |
 
 Los datos de entrenamiento curados (grabaciones de C3188 y del proyecto anterior, con y sin burucha) y todas las versiones de los modelos se documentan en el proyecto `rat_usv_training_data`.

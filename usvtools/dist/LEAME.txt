@@ -41,6 +41,8 @@ RESULTADOS (en la carpeta escogida)
 DESEMPEÑO (18 grabaciones independientes): detecta el 94% de las vocalizaciones; el 91% de las detecciones
 son vocalizaciones reales; subtipo correcto en el 85% (flat 81%, trill 85%, subtipos compuestos 29-77%).
 Las proporciones de subtipos por grabación coinciden en un 96% con la clasificación manual (mediana).
+"Solo detectar" (detector liviano, un solo modelo para grabaciones con y sin burucha): F1 0,92 en C3188,
+0,87 en grabaciones con burucha y 0,77 en grabaciones sin burucha (campo abierto) de otro proyecto.
 Los subtipos compuestos poco frecuentes deben interpretarse con cautela.
 
 Uso desde R:  usvtools::usv_detect("carpeta/con/grabaciones", "carpeta/resultados", summary = TRUE, resample = TRUE, channel = 1)
