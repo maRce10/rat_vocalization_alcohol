@@ -1,0 +1,6 @@
+# model sets of the ensemble: detector  sub-unit CNN  call CNN  (one set per line; probabilities are averaged)
+# 4 sets trained on all 60 train+val recordings (v3_full.py); test: subtype acc 0.845, kappa 0.769
+~/perch_work/det/ensemble/full0_det.pt ~/perch_work/det/ensemble/full0_sub.pt ~/perch_work/det/ensemble/full0_call.pt
+~/perch_work/det/ensemble/full1_det.pt ~/perch_work/det/ensemble/full1_sub.pt ~/perch_work/det/ensemble/full1_call.pt
+~/perch_work/det/ensemble/full2_det.pt ~/perch_work/det/ensemble/full2_sub.pt ~/perch_work/det/ensemble/full2_call.pt
+~/perch_work/det/ensemble/full3_det.pt ~/perch_work/det/ensemble/full3_sub.pt ~/perch_work/det/ensemble/full3_call.pt
