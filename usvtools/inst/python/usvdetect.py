@@ -314,17 +314,26 @@ def format_note(path, resample=False, channel=1):
 
 
 def convert(files, out_dir, channel=1, progress=None):
-    """write copies of the recordings as 250 kHz, mono, 16-bit FLAC (for checking them in Raven or other programs).
-    Returns a table with the original format of each file and the result."""
-    os.makedirs(out_dir, exist_ok=True); rows = []
+    """write copies of the recordings as 250 kHz, mono, 16-bit FLAC (to homogenize the sampling rate, or to check them
+    in Raven or other programs). Originals are never modified. Subfolders below the common folder of the recordings are
+    kept, so recordings with the same name in different folders do not overwrite each other.
+    Returns a table with the original format of each file and the result (also written to conversion.csv)."""
+    os.makedirs(out_dir, exist_ok=True); rows = []; files = [os.path.abspath(f) for f in files]
+    base = os.path.commonpath([os.path.dirname(f) for f in files]) if files else ""
+    used = set()
     for i, f in enumerate(files):
         name = os.path.basename(f)
         if progress: progress(i, len(files), f"Convirtiendo {name} ({i + 1} de {len(files)})")
-        d = format_note(f, True, channel)
+        d = format_note(f, True, channel); d["original"] = os.path.normpath(f)
         try:
-            x = _read(f, None, True, channel); dst = os.path.join(out_dir, os.path.splitext(name)[0] + ".flac")
+            rel = os.path.relpath(os.path.dirname(f), base) if base else "."
+            stem = os.path.join(out_dir, rel, os.path.splitext(name)[0]); dst = stem + ".flac"; k = 2
+            while os.path.normcase(os.path.abspath(dst)) in used: dst = f"{stem}_{k}.flac"; k += 1
             if os.path.abspath(dst) == os.path.abspath(f): raise ValueError("el archivo convertido reemplazaría al original; escoja otra carpeta")
-            sf.write(dst, np.clip(x, -1, 1), SR, subtype="PCM_16"); d["convertido"] = dst
+            x = _read(f, None, True, channel)
+            os.makedirs(os.path.dirname(dst), exist_ok=True)
+            sf.write(dst, np.clip(x, -1, 1), SR, subtype="PCM_16"); d["convertido"] = os.path.normpath(dst)
+            used.add(os.path.normcase(os.path.abspath(dst)))
         except Exception as e:
             d["convertido"] = ""; d["ajuste"] = f"ERROR: {e}"
         rows.append(d)

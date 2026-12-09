@@ -63,7 +63,7 @@ class App(tk.Tk):
         fr = ttk.Frame(ff); fr.pack(fill="x", pady=(2, 0))
         ttk.Label(fr, text="Canal a usar en grabaciones de varios canales:").pack(side="left")
         ttk.Combobox(fr, values=CHANNELS, textvariable=self.channel, width=22, state="readonly").pack(side="left", padx=6)
-        ttk.Button(fr, text="Convertir a 250 kHz (FLAC)...", command=self.start_convert).pack(side="right")
+        ttk.Button(fr, text="Convertir todas a 250 kHz...", command=self.start_convert).pack(side="right")
         ttk.Button(fr, text="Revisar formato", command=self.check_format).pack(side="right", padx=6)
 
         # 2. output
@@ -170,6 +170,19 @@ class App(tk.Tk):
             except Exception as e:
                 self.write(f"  {os.path.basename(f)}: no se puede leer ({e})"); bad += 1
         self.write(f"{ok} listas, {adj} se ajustarán, {bad} con problemas.")
+        n_conv = sum(1 for f in self.files if self._needs_conversion(f))
+        if n_conv and messagebox.askyesno(APP_NAME,
+                f"{n_conv} de {len(self.files)} grabaciones no están a 250 kHz y un canal.\n\n"
+                "¿Quiere convertir ahora todas las grabaciones a 250 kHz, un canal (copias FLAC en otra carpeta)?\n"
+                "Los archivos originales no se modifican. Al terminar puede analizar las copias convertidas."):
+            self.start_convert()
+
+    def _needs_conversion(self, f):
+        import soundfile as sf
+        try:
+            i = sf.info(f); return i.samplerate != 250000 or i.channels > 1
+        except Exception:
+            return False
 
     def start_convert(self):
         if not self.files: messagebox.showerror(APP_NAME, "Escoja primero las grabaciones."); return
@@ -242,7 +255,11 @@ class App(tk.Tk):
             txt = f"Listo: {n_ok} de {len(t)} grabaciones convertidas a 250 kHz, FLAC, un canal (detalle en conversion.csv)."
             self.status.config(text=txt); self.write(txt)
             for _, r_ in t[t.convertido == ""].iterrows(): self.write(f"  {r_.archivo}: {r_.ajuste}")
-            messagebox.showinfo(APP_NAME, txt + f"\n\nArchivos en:\n{self.conv_dir}")
+            conv = [p for p in t.convertido if p]
+            if conv and messagebox.askyesno(APP_NAME, txt + f"\n\nArchivos en:\n{self.conv_dir}\n\n"
+                                            "¿Quiere reemplazar la lista de grabaciones por las copias convertidas, para analizarlas?"):
+                self.clear(); self.add(conv)
+                self.write(f"Lista de grabaciones reemplazada por las {len(conv)} copias convertidas (a 250 kHz).")
         elif m[0] == "cancelled":
             self.status.config(text="Análisis cancelado."); self.write("Análisis cancelado (las grabaciones ya terminadas quedaron guardadas).")
         else:
