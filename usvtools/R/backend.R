@@ -45,7 +45,7 @@ usv_install <- function(gpu = FALSE) {
   }
   idx <- if (gpu) "https://download.pytorch.org/whl/cu121" else "https://download.pytorch.org/whl/cpu"
   message("Instalando PyTorch (puede tardar varios minutos)...")
-  reticulate::virtualenv_install(.env_name, c("torch", "torchvision"), pip_options = c("--index-url", idx))
+  reticulate::virtualenv_install(.env_name, c("torch"), pip_options = c("--index-url", idx))
   reticulate::virtualenv_install(.env_name, c("numpy", "scipy", "pandas", "soundfile"))
   message("Listo. Ahora instale los modelos con usv_install_models().")
   invisible(TRUE)

@@ -166,7 +166,7 @@ usvtools::usv_app()                                          # interfaz en el na
 ## Cómo se genera el instalador
 
 - **Automático (GitHub Actions):** el flujo `.github/workflows/build_windows.yml` corre en una máquina Windows de GitHub cada vez que cambian `usv_app/`, el motor (`usvtools/inst/python/`) o los modelos en la rama `master`. También se puede lanzar a mano desde la pestaña Actions ("Run workflow"). El flujo:
-  1. instala Python 3.11, PyTorch y torchvision para CPU;
+  1. instala Python 3.11 y PyTorch para CPU (el programa no usa torchvision: la ResNet-18 está escrita en el motor);
   2. copia los modelos a `usv_app/modelos`;
   3. empaqueta el programa con PyInstaller (`usv_gui.spec`) y lo prueba: `AnalizarVUS.exe --selftest informe.txt` carga todos los modelos y analiza una grabación sintética con los dos análisis; si falla, no se publica el instalador;
   4. arma el instalador con Inno Setup (`setup.iss`);

@@ -8,7 +8,7 @@ if not exist modelos ( echo Falta la carpeta "modelos" con los archivos *_det.pt
 py -3.11 -m venv venv_build || python -m venv venv_build
 call venv_build\Scripts\activate.bat
 python -m pip install --upgrade pip
-pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+pip install torch --index-url https://download.pytorch.org/whl/cpu
 pip install numpy scipy pandas soundfile pyinstaller
 pyinstaller usv_gui.spec --noconfirm --clean
 if exist "%ProgramFiles(x86)%\Inno Setup 6\ISCC.exe" "%ProgramFiles(x86)%\Inno Setup 6\ISCC.exe" setup.iss

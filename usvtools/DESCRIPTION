@@ -13,4 +13,4 @@ Encoding: UTF-8
 Depends: R (>= 4.1)
 Imports: reticulate (>= 1.30), shiny, tools, utils
 Suggests: tcltk
-SystemRequirements: Python (>= 3.9) with torch, torchvision, numpy, scipy, pandas, soundfile (installed by usv_install())
+SystemRequirements: Python (>= 3.9) with torch, numpy, scipy, pandas, soundfile (installed by usv_install())

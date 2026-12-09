@@ -9,7 +9,7 @@ Pipeline (per recording, 250 kHz wav / flac):
 Ensemble: all model sets in the model folder are applied and their probabilities averaged.
 """
 import os, glob, json, time
-import numpy as np, pandas as pd, soundfile as sf, torch, torch.nn as nn, torchvision
+import numpy as np, pandas as pd, soundfile as sf, torch, torch.nn as nn
 from scipy.signal import stft
 from scipy.ndimage import zoom, maximum_filter1d, median_filter
 
@@ -61,8 +61,38 @@ class Net(nn.Module):
         return self.head(h).permute(0, 2, 1)
 
 
+class _Block(nn.Module):
+    """ResNet basic block; same layer names as torchvision.models.resnet.BasicBlock (so the saved weights load)"""
+    def __init__(self, i, o, stride):
+        super().__init__()
+        self.conv1 = nn.Conv2d(i, o, 3, stride, 1, bias=False); self.bn1 = nn.BatchNorm2d(o); self.relu = nn.ReLU(inplace=True)
+        self.conv2 = nn.Conv2d(o, o, 3, 1, 1, bias=False); self.bn2 = nn.BatchNorm2d(o)
+        self.downsample = nn.Sequential(nn.Conv2d(i, o, 1, stride, bias=False), nn.BatchNorm2d(o)) if stride != 1 or i != o else None
+    def forward(self, x):
+        h = self.relu(self.bn1(self.conv1(x))); h = self.bn2(self.conv2(h))
+        return self.relu(h + (x if self.downsample is None else self.downsample(x)))
+
+
+class ResNet18(nn.Module):
+    """torchvision.models.resnet18 (weights=None) with a k-class head, written out so the program does not need
+    torchvision (its compiled operators break in the PyInstaller build). Identical layers and parameter names."""
+    def __init__(self, k):
+        super().__init__()
+        self.conv1 = nn.Conv2d(3, 64, 7, 2, 3, bias=False); self.bn1 = nn.BatchNorm2d(64); self.relu = nn.ReLU(inplace=True)
+        self.maxpool = nn.MaxPool2d(3, 2, 1)
+        self.layer1 = nn.Sequential(_Block(64, 64, 1), _Block(64, 64, 1))
+        self.layer2 = nn.Sequential(_Block(64, 128, 2), _Block(128, 128, 1))
+        self.layer3 = nn.Sequential(_Block(128, 256, 2), _Block(256, 256, 1))
+        self.layer4 = nn.Sequential(_Block(256, 512, 2), _Block(512, 512, 1))
+        self.avgpool = nn.AdaptiveAvgPool2d(1); self.fc = nn.Linear(512, k)
+    def forward(self, x):
+        x = self.maxpool(self.relu(self.bn1(self.conv1(x))))
+        x = self.layer4(self.layer3(self.layer2(self.layer1(x))))
+        return self.fc(torch.flatten(self.avgpool(x), 1))
+
+
 def resnet(k):
-    net = torchvision.models.resnet18(weights=None); net.fc = nn.Linear(net.fc.in_features, k); return net
+    return ResNet18(k)
 
 
 def _load(net, path, dev):

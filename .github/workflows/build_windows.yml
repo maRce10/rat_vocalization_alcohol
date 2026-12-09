@@ -23,7 +23,7 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
           pip install numpy scipy pandas soundfile pyinstaller
       - name: Models folder (usv_app/modelos is a symlink in the repo)
         shell: pwsh
@@ -33,7 +33,7 @@ jobs:
           Get-ChildItem modelos | Select-Object Name, Length
       - name: Build program (PyInstaller)
         run: pyinstaller usv_gui.spec --noconfirm --clean
-      - name: Self-test of the built program (engine, torchvision, all models, both analyses)
+      - name: Self-test of the built program (engine, all models, both analyses)
         shell: pwsh
         run: |
           $p = Start-Process -FilePath dist\AnalizarVUS\AnalizarVUS.exe -ArgumentList "--selftest","selftest.txt" -Wait -PassThru
