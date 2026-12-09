@@ -79,6 +79,8 @@ El programa **solo analiza grabaciones a 250 kHz**, la frecuencia de todas las g
 3. **Homogeneizar** guarda una copia a 250 kHz (primer canal, FLAC de 16 bits) de cada grabación con ⚠, en una subcarpeta **`convertidas_250kHz`** dentro de la carpeta de esa grabación. Los originales no se modifican, y las grabaciones que ya están a 250 kHz no se copian. Cada subcarpeta tiene un `conversion.csv` con la ruta original, la frecuencia y los canales originales y el ajuste hecho.
 4. El botón **Analizar** no corre los modelos mientras haya grabaciones con ⚠ o ✗. Al analizar, el programa usa automáticamente las copias a 250 kHz en lugar de los originales.
 
+**Cómo distingue el programa originales y copias:** la lista siempre muestra las grabaciones originales. Para cada original que no está a 250 kHz, el programa busca su copia en `convertidas_250kHz/<nombre>.flac`, en la misma carpeta del original, y comprueba en el `conversion.csv` de esa subcarpeta que fue hecha a partir de ese archivo y después de su última modificación. Si la copia es válida, el original queda con ✓ y al analizar se usa la copia; los originales a 250 kHz se analizan tal cual. Si en la lista quedan a la vez un original y su copia, se analiza una sola vez.
+
 Si después vuelve a agregar la misma carpeta, el programa encuentra las copias ya hechas y no las vuelve a convertir. Solo lo hace si el original cambió. Al agregar una carpeta con subcarpetas, las carpetas `convertidas_250kHz` se omiten, para no contar dos veces la misma grabación.
 
 **Grabaciones de varios canales:** se analiza siempre el **primer canal**, tanto en grabaciones a 250 kHz (que no se convierten) como en las copias homogeneizadas. Si el micrófono de la rata está en otro canal, separe ese canal antes (por ejemplo en Audacity o Raven).
@@ -104,7 +106,7 @@ Prueba con una grabación de C3188 de 3 minutos, analizada tal cual a 250 kHz y 
    - *Modelo de clasificación*: **Preciso** (4 modelos promediados; recomendado) o **Rápido** (1 modelo, unas 4 veces más rápido).
    - *Resultados*: solo las tablas de anotaciones, o también el resumen por grabación.
    - *Analizar solo los primeros ... minutos* (0 = toda la grabación).
-4. Presione **Analizar**. "Cancelar" detiene el análisis al terminar la grabación en curso; las grabaciones ya analizadas quedan guardadas.
+4. Presione **Analizar**. La barra de progreso avanza también dentro de cada grabación y muestra el porcentaje y el tiempo que falta (estimado). "Cancelar" detiene el análisis al terminar la grabación en curso; las grabaciones ya analizadas quedan guardadas.
 
 Tiempos aproximados en una computadora sin tarjeta gráfica, para una grabación de 15 min: Preciso unos 10 min, Rápido unos 2.5 min, Solo detectar alrededor de 1 min.
 

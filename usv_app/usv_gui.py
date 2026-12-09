@@ -101,7 +101,10 @@ class App(tk.Tk):
         self.go_btn = ttk.Button(f4, text="Analizar", style="Big.TButton", command=self.start); self.go_btn.pack(side="left")
         self.cancel_btn = ttk.Button(f4, text="Cancelar", command=self.do_cancel, state="disabled"); self.cancel_btn.pack(side="left", padx=8)
         self.open_btn = ttk.Button(f4, text="Abrir la carpeta de resultados", command=self.open_out, state="disabled"); self.open_btn.pack(side="right")
-        self.pb = ttk.Progressbar(self, mode="determinate", maximum=100); self.pb.pack(fill="x", padx=10)
+        style.configure("Big.Horizontal.TProgressbar", background="#2e7d32", thickness=22)
+        pbf = ttk.Frame(self); pbf.pack(fill="x", padx=10)
+        self.pb = ttk.Progressbar(pbf, mode="determinate", maximum=100, style="Big.Horizontal.TProgressbar"); self.pb.pack(side="left", fill="x", expand=True)
+        self.pct = ttk.Label(pbf, text="", width=6, anchor="e", font=("Segoe UI", 11, "bold")); self.pct.pack(side="right", padx=(8, 0))
         self.status = ttk.Label(self, text="Listo para analizar."); self.status.pack(anchor="w", padx=10, pady=(2, 0))
         self.log = tk.Text(self, height=8, state="disabled", wrap="word", font=("Consolas", 9)); self.log.pack(fill="both", expand=False, padx=10, pady=(4, 10))
         self.add(files)
@@ -223,7 +226,9 @@ class App(tk.Tk):
         except ValueError: messagebox.showerror(APP_NAME, "El número de minutos no es válido."); return
         self.cancel.clear(); self.go_btn.config(state="disabled"); self.cancel_btn.config(state="normal"); self.open_btn.config(state="disabled")
         self.pb["value"] = 0; self.t0 = time.time()
-        args = dict(files=list(self.review.analizar), out_dir=out, summary=self.what.get() == "sum", classify=self.task.get() == "classify",
+        todo = list(dict.fromkeys(self.review.analizar))   # an original and its 250-kHz copy both in the list -> analyzed once
+        if len(todo) < len(self.review): self.write(f"{len(self.review) - len(todo)} grabaciones repetidas (un original y su copia a 250 kHz): se analizan una sola vez.")
+        args = dict(files=todo, out_dir=out, summary=self.what.get() == "sum", classify=self.task.get() == "classify",
                     n_models=1 if self.mode.get() == "fast" else None, max_seconds=mins * 60 if mins > 0 else None,
                     resample=False, channel=1)
         self.worker = threading.Thread(target=self.run_worker, args=(args, "analyze"), daemon=True); self.worker.start()
@@ -250,7 +255,12 @@ class App(tk.Tk):
             while True:
                 m = self.q.get_nowait()
                 if m[0] == "progress":
-                    self.pb["value"] = 100 * m[1]; self.status.config(text=m[2])
+                    fr = max(0.0, min(1.0, m[1])); self.pb["value"] = 100 * fr; self.pct.config(text=f"{100 * fr:.0f} %")
+                    el = time.time() - self.t0; eta = ""
+                    if fr > 0.02 and el > 10:
+                        rest = el * (1 - fr) / fr
+                        eta = f"   (faltan unos {rest / 60:.0f} min)" if rest >= 90 else f"   (faltan unos {max(rest, 1):.0f} s)"
+                    self.status.config(text=m[2] + eta)
                     if ":" in m[2] and "VUS" in m[2]: self.write(m[2])
                 else:
                     self.finish(m); return
@@ -260,6 +270,7 @@ class App(tk.Tk):
 
     def finish(self, m):
         self.go_btn.config(state="normal"); self.cancel_btn.config(state="disabled")
+        if m[0] in ("done", "homogenized"): self.pct.config(text="100 %")
         mins = (time.time() - self.t0) / 60
         if m[0] == "done":
             r = m[1]; self.pb["value"] = 100; self.open_btn.config(state="normal")

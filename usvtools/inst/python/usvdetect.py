@@ -111,6 +111,13 @@ def find_model_sets(model_dir):
 
 
 class Detector:
+    sub = None                                             # optional callback(fraction 0-1 of the current recording)
+
+    def _tick(self, frac):
+        if self.sub:
+            try: self.sub(min(max(frac, 0.0), 1.0))
+            except Exception: pass
+
     def __init__(self, model_dir, n_models=None, device="auto", threads=None):
         if device == "auto": device = "cuda" if torch.cuda.is_available() else "cpu"
         self.dev = device
@@ -139,10 +146,11 @@ class Detector:
         return out
 
     @torch.no_grad()
-    def frame_probs(self, s, chunk=32768, margin=1024):
-        T = s.shape[1]; out = np.zeros((6, T), np.float32)
+    def frame_probs(self, s, chunk=32768, margin=1024, span=(0.05, 0.6)):
+        T = s.shape[1]; out = np.zeros((6, T), np.float32); n = len(self.dets) * max(1, -(-T // chunk)); k = 0
         for net in self.dets:
             for a in range(0, T, chunk):
+                k += 1; self._tick(span[0] + (span[1] - span[0]) * k / n)
                 lo, hi = max(a - margin, 0), min(a + chunk + margin, T)
                 x = torch.from_numpy(s[:, lo:hi]).to(self.dev).float().unsqueeze(0) / 255
                 p = torch.sigmoid(net(x).float())[0].cpu().numpy()
@@ -186,11 +194,13 @@ class Detector:
         return imgs, tb
 
     @torch.no_grad()
-    def cnn_probs(self, nets, X, T, bs=256):
-        out = 0
+    def cnn_probs(self, nets, X, T, bs=256, span=None):
+        out = 0; n = len(nets) * max(1, -(-len(X) // bs)); k = 0
         for net in nets:
             o = []
             for i in range(0, len(X), bs):
+                k += 1
+                if span: self._tick(span[0] + (span[1] - span[0]) * k / n)
                 s = torch.from_numpy(X[i:i + bs]).to(self.dev).float(); n, _, nt = s.shape
                 cols = torch.arange(nt, device=self.dev).view(1, -1).float()
                 t0 = torch.from_numpy(T[i:i + bs, 0] * (nt - 1)).to(self.dev).view(-1, 1); t1 = torch.from_numpy(T[i:i + bs, 1] * (nt - 1)).to(self.dev).view(-1, 1)
@@ -205,7 +215,7 @@ class Detector:
         u = self.decode_units(self.frame_probs(sp))
         if len(u) == 0: return None, None
         Iu, Tu = self.windows(x, u.start.values, u.end.values, min_win=0.100, nt=196, pad=0.010)
-        pc = self.cnn_probs(self.subs, Iu, Tu)
+        self._tick(0.62); pc = self.cnn_probs(self.subs, Iu, Tu, span=(0.62, 0.8))
         pdt = u[[f"det_p_{c}" for c in CLASSES]].values; pa = (pdt / pdt.sum(1, keepdims=True) + pc) / 2
         u["subunit_type"] = np.array(CLASSES)[pa.argmax(1)]
         for j, c in enumerate(CLASSES): u[f"p_{c}"] = pa[:, j]
@@ -213,7 +223,7 @@ class Detector:
                                   sequence=("subunit_type", "-".join)).reset_index()
         c["rule_subtype"] = c.sequence.map(rule)
         Ik, Tk = self.windows(x, c.start.values, c.end.values, min_win=0.200, nt=256, pad=0.020)
-        pk = self.cnn_probs(self.calls, Ik, Tk)
+        pk = self.cnn_probs(self.calls, Ik, Tk, span=(0.82, 1.0))
         R = np.stack([(c.rule_subtype == l).values for l in LAB], 1).astype(float)
         pf = FUSION_W * pk + (1 - FUSION_W) * R
         c["subtype"] = np.array(LAB)[pf.argmax(1)]; c["confidence"] = pf.max(1)
@@ -256,8 +266,9 @@ class CallDetector(Detector):
 
     @torch.no_grad()
     def call_probs(self, s, chunk=32768, margin=1024):
-        T = s.shape[1]; out = np.zeros((3, T), np.float32)
-        for a in range(0, T, chunk):
+        T = s.shape[1]; out = np.zeros((3, T), np.float32); n = max(1, -(-T // chunk))
+        for k, a in enumerate(range(0, T, chunk)):
+            self._tick(0.05 + 0.95 * (k + 1) / n)
             lo, hi = max(a - margin, 0), min(a + chunk + margin, T)
             x = torch.from_numpy(s[:, lo:hi]).to(self.dev).float().unsqueeze(0) / 255
             for net in self.nets:
@@ -470,6 +481,8 @@ def run(files, out_dir, model_dir, summary=True, combined=True, classify=True, n
         name = os.path.basename(f); t0 = time.time()
         if progress: progress(i, len(files), f"Analizando {name} ({i + 1} de {len(files)})")
         try:
+            msg = f"Analizando {name} ({i + 1} de {len(files)})"
+            det.sub = (lambda fr, i=i, msg=msg: progress(i + fr, len(files), msg)) if progress else None
             c, _ = det.process(f, max_seconds, fmt)
             note = format_note(f, resample, channel)
             if note["ajuste"] != "ninguno": adj.append(note)
