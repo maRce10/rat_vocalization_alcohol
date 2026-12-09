@@ -23,7 +23,7 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
           pip install numpy scipy pandas soundfile pyinstaller
       - name: Models folder (usv_app/modelos is a symlink in the repo)
         shell: pwsh
@@ -33,11 +33,12 @@ jobs:
           Get-ChildItem modelos | Select-Object Name, Length
       - name: Build program (PyInstaller)
         run: pyinstaller usv_gui.spec --noconfirm --clean
-      - name: Smoke test (engine imports and models load)
+      - name: Self-test of the built program (engine, torchvision, all models, both analyses)
         shell: pwsh
         run: |
-          Test-Path dist\AnalizarVUS\AnalizarVUS.exe
-          Get-ChildItem dist\AnalizarVUS\_internal\modelos | Select-Object Name, Length
+          $p = Start-Process -FilePath dist\AnalizarVUS\AnalizarVUS.exe -ArgumentList "--selftest","selftest.txt" -Wait -PassThru
+          Get-Content selftest.txt
+          if ($p.ExitCode -ne 0 -or -not (Select-String -Path selftest.txt -Pattern '^OK' -Quiet)) { throw "self-test failed" }
       - name: Build installer (Inno Setup)
         shell: pwsh
         run: |

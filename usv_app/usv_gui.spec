@@ -3,7 +3,7 @@ import os
 eng = "." if os.path.exists("usvdetect.py") else os.path.join("..", "usvtools", "inst", "python")
 a = Analysis(["usv_gui.py"], pathex=[eng],
              datas=[(os.path.join(eng, "usvdetect.py"), "."), (os.path.join(eng, "rule_lookup.json"), "."), ("modelos", "modelos")],
-             hiddenimports=["usvdetect", "scipy.signal", "scipy.ndimage", "soundfile"],
+             hiddenimports=["usvdetect", "torchvision", "scipy.signal", "scipy.ndimage", "soundfile"],
              excludes=["matplotlib", "IPython", "jupyter", "notebook", "tensorboard", "torch.utils.tensorboard"])
 pyz = PYZ(a.pure)
 exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name="AnalizarVUS", console=False, icon=None)

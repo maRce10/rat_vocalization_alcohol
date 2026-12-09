@@ -300,8 +300,28 @@ class App(tk.Tk):
         self.destroy()
 
 
+def selftest(report):
+    """used by the build (GitHub Actions): load the engine and all models and analyze a short synthetic recording
+    with both analyses; writes OK or the error to `report` (the program has no console)."""
+    import tempfile, numpy as np, soundfile as sf
+    try:
+        import usvdetect
+        d = tempfile.mkdtemp(); f = os.path.join(d, "prueba.wav")
+        sf.write(f, (0.01 * np.random.default_rng(0).standard_normal(250000 * 3)).astype("float32"), 250000)
+        out = []
+        for classify in (False, True):
+            r = usvdetect.run([f], os.path.join(d, f"res_{classify}"), MODEL_DIR, classify=classify, device="cpu")
+            if r["errors"] or r["n_ok"] != 1: raise RuntimeError(f"classify={classify}: {r['errors']}")
+            if not os.path.exists(os.path.join(d, f"res_{classify}", "prueba.Table.1.selections.txt")): raise RuntimeError("no Raven table")
+            out.append(f"classify={classify}: ok, {r.get('n_model_sets', '-')} model set(s)")
+        open(report, "w").write("OK\n" + "\n".join(out) + "\n"); return 0
+    except Exception:
+        open(report, "w").write("ERROR\n" + traceback.format_exc()); return 1
+
+
 if __name__ == "__main__":
     import multiprocessing; multiprocessing.freeze_support()
+    if "--selftest" in sys.argv: sys.exit(selftest(sys.argv[sys.argv.index("--selftest") + 1]))
     ap = argparse.ArgumentParser(); ap.add_argument("--files", nargs="*", default=[]); ap.add_argument("--out", default="")
     ap.add_argument("--detect", action="store_true"); ap.add_argument("--fast", action="store_true"); ap.add_argument("--minutes", default="0"); ap.add_argument("--autorun", action="store_true")
     a = ap.parse_args()
