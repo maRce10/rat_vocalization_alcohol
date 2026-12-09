@@ -37,10 +37,17 @@ General information about the project (study system, goals, etc)
 
 ## Programa "Analizar VUS" (Windows) y paquete usvtools
 
-Detección y clasificación automática de VUS de 50 kHz: instalación, formato de las grabaciones (250 kHz,
-ajuste automático de otras frecuencias y canales), resultados, desempeño, modelos y cómo se genera el
-instalador en [usv_app/README.md](usv_app/README.md). El instalador de Windows lo genera GitHub Actions
-(pestaña Actions, flujo *build-windows-installer*).
+Detección y clasificación automática de VUS de 50 kHz de ratas.
+
+**Instalar en Windows:** siga los pasos de [usv_app/README.md#instalación](usv_app/README.md#instalación).
+En resumen: inicie sesión en GitHub, abra
+[Actions → build-windows-installer](https://github.com/maRce10/rat_vocalization_alcohol/actions/workflows/build_windows.yml),
+entre a la ejecución más reciente con ✓ verde, descargue el artefacto **AnalizarVUS_instalador**, descomprímalo y
+ejecute `AnalizarVUS_instalador.exe` ("Más información" → "Ejecutar de todas formas" si Windows lo bloquea;
+"Instalar solo para mí").
+
+En ese mismo README están el formato de las grabaciones (250 kHz; ajuste automático de otras frecuencias y
+canales), los resultados, el desempeño, los modelos, el uso desde R y cómo se genera el instalador.
 
 ## Analysis
 

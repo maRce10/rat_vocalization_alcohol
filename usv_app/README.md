@@ -17,13 +17,45 @@ Programa de escritorio para Windows que **detecta y clasifica vocalizaciones ult
 
 ## Instalación
 
-1. Descargue `AnalizarVUS_instalador.exe`. Lo genera automáticamente GitHub Actions: en la pestaña **Actions** del repositorio, abra la última ejecución exitosa de *build-windows-installer* y descargue el artefacto **AnalizarVUS_instalador** al final de la página. Hay que iniciar sesión en GitHub, y el artefacto se baja como un `.zip` que contiene el `.exe`.
-2. Haga doble clic en el instalador y siga los pasos. No necesita permisos de administrador si escoge "instalar solo para mí".
-3. Abra **Analizar VUS** desde el menú Inicio o desde el acceso directo del escritorio.
+Requisitos: Windows 10 u 11 de 64 bits, unos 2 GB de espacio libre y 8 GB de RAM o más (las grabaciones largas se cargan completas en memoria). No hace falta tener Python ni R, y el programa funciona sin internet una vez instalado.
 
-El programa funciona sin internet y no requiere tener Python ni R instalados. Usa la tarjeta gráfica solo si la versión de PyTorch incluida la reconoce; si no, usa el procesador, lo que es más lento pero da los mismos resultados.
+### 1. Descargar el instalador
 
-Requisitos: Windows 10 u 11 de 64 bits, unos 2 GB de espacio libre y 8 GB de RAM o más (las grabaciones largas se cargan completas en memoria).
+El instalador lo genera GitHub automáticamente cada vez que cambia el programa. Para bajarlo hace falta una cuenta de GitHub (gratuita).
+
+1. Inicie sesión en [github.com](https://github.com).
+2. Abra la lista de compilaciones: [Actions → build-windows-installer](https://github.com/maRce10/rat_vocalization_alcohol/actions/workflows/build_windows.yml).
+3. Haga clic en la ejecución más reciente que tenga una marca verde ✓ (la primera de la lista).
+4. Baje hasta la sección **Artifacts** y haga clic en **AnalizarVUS_instalador**. Se descarga un archivo `AnalizarVUS_instalador.zip` de unos 320 MB.
+5. Abra la carpeta Descargas, haga clic derecho sobre el `.zip` → **Extraer todo** → **Extraer**. Dentro está `AnalizarVUS_instalador.exe`.
+
+Cada instalador queda disponible 30 días. Si la lista no tiene ninguna ejecución reciente, pida a quien mantiene el repositorio que vuelva a correr la compilación (botón **Run workflow** en esa misma página).
+
+### 2. Instalar
+
+1. Haga doble clic en `AnalizarVUS_instalador.exe`.
+2. Windows puede mostrar el aviso azul **"Windows protegió su PC"**, porque el instalador no está firmado digitalmente. Haga clic en **Más información** y luego en **Ejecutar de todas formas**.
+3. Si pregunta para quién instalar, escoja **Instalar solo para mí**: así no necesita permisos de administrador. (Con "para todos los usuarios" se instala en `C:\Archivos de programa` y pide la contraseña de administrador.)
+4. Acepte la carpeta propuesta, marque **Crear un acceso directo en el escritorio** si lo quiere y presione **Instalar**. Tarda uno o dos minutos.
+5. Al final deje marcado **Abrir Analizar VUS** y presione **Finalizar**.
+
+### 3. Abrir el programa
+
+Busque **Analizar VUS** en el menú Inicio o use el acceso directo del escritorio. La primera vez puede tardar hasta un minuto en abrir mientras carga los modelos; las siguientes es más rápido. Para probarlo, analice una grabación corta con la opción **Solo detectar** (ver [Cómo usarlo](#cómo-usarlo)).
+
+El programa usa la tarjeta gráfica solo si la versión de PyTorch incluida la reconoce; si no, usa el procesador, lo que es más lento pero da los mismos resultados.
+
+### Actualizar o desinstalar
+
+- **Actualizar:** descargue el instalador nuevo y ejecútelo encima; reemplaza la versión anterior y no hace falta desinstalar antes.
+- **Desinstalar:** Configuración → Aplicaciones → **Analizar VUS** → Desinstalar. Los resultados que guardó en otras carpetas no se borran.
+
+### Si algo falla
+
+- **El antivirus borra o bloquea el `.exe`:** es un falso positivo frecuente con programas empaquetados con PyInstaller. Restaure el archivo desde la cuarentena del antivirus o pida al encargado de informática que lo permita.
+- **No aparece la sección Artifacts:** no ha iniciado sesión en GitHub, o la ejecución todavía está corriendo (círculo amarillo) o falló (✗ roja). Escoja otra con ✓ verde.
+- **El programa se cierra o se queda sin memoria con grabaciones largas:** cierre otros programas o use una computadora con más RAM.
+- **Alternativa sin instalador:** el paquete de R `usvtools` hace lo mismo desde R (ver [Uso desde R](#uso-desde-r)).
 
 ## Formato de las grabaciones
 
@@ -133,7 +165,7 @@ usvtools::usv_app()                                          # interfaz en el na
 
 ## Cómo se genera el instalador
 
-- **Automático (GitHub Actions):** el flujo `.github/workflows/build_windows.yml` corre en una máquina Windows de GitHub cada vez que cambian `usv_app/`, el motor (`usvtools/inst/python/`) o los modelos en la rama `windows-build`. También se puede lanzar a mano desde la pestaña Actions ("Run workflow"). El flujo:
+- **Automático (GitHub Actions):** el flujo `.github/workflows/build_windows.yml` corre en una máquina Windows de GitHub cada vez que cambian `usv_app/`, el motor (`usvtools/inst/python/`) o los modelos en la rama `master`. También se puede lanzar a mano desde la pestaña Actions ("Run workflow"). El flujo:
   1. instala Python 3.11 y PyTorch para CPU;
   2. copia los modelos a `usv_app/modelos`;
   3. empaqueta el programa con PyInstaller (`usv_gui.spec`);

@@ -4,7 +4,7 @@ name: build-windows-installer
 on:
   workflow_dispatch:
   push:
-    branches: [windows-build]
+    branches: [master]
     paths: ["usv_app/**", "usvtools/inst/python/**", "usvtools/dist/modelos_usv/**", ".github/workflows/build_windows.yml"]
 jobs:
   build:
