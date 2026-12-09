@@ -169,9 +169,9 @@ class Detector:
             out = out + np.concatenate(o)
         return out / len(nets)
 
-    def process(self, path, max_seconds=None):
+    def process(self, path, max_seconds=None, fmt=None):
         """returns (calls, subunits) data frames for one recording"""
-        x = _read(path, max_seconds); sp = self.spectrogram(x); sp[self.out_rows] = 0
+        x = _read(path, max_seconds, **(fmt or {})); sp = self.spectrogram(x); sp[self.out_rows] = 0
         u = self.decode_units(self.frame_probs(sp))
         if len(u) == 0: return None, None
         Iu, Tu = self.windows(x, u.start.values, u.end.values, min_win=0.100, nt=196, pad=0.010)
@@ -251,18 +251,86 @@ class CallDetector(Detector):
             c = c[np.array([p[0, i:j].mean() for i, j in zip(a, b)]) >= self.conf].reset_index(drop=True)
         return c
 
-    def process(self, path, max_seconds=None):
-        x = _read(path, max_seconds); s = self.spectrogram(x); s[self.out_rows] = 0      # band-pass (30-115 kHz)
+    def process(self, path, max_seconds=None, fmt=None):
+        x = _read(path, max_seconds, **(fmt or {})); s = self.spectrogram(x); s[self.out_rows] = 0      # band-pass (30-115 kHz)
         c = self.decode_calls(self.call_probs(s))
         return (c if len(c) else None), None
 
 
-def _read(path, max_seconds=None):
+AUDIO_EXT = (".wav", ".flac", ".aif", ".aiff", ".w64", ".rf64")
+MIN_SR = 150000          # lowest sampling rate accepted for resampling (Nyquist 75 kHz)
+FULL_BAND_SR = 230000    # below this, part of the 30-115 kHz band used by the models is missing
+
+
+def _resample(x, sr):
+    """polyphase resampling to 250 kHz in 60-s blocks (exact block boundaries, low memory)"""
+    from fractions import Fraction
+    from scipy.signal import resample_poly
+    fr = Fraction(SR, int(sr)).limit_denominator(10000); up, down = fr.numerator, fr.denominator
+    blk = down * max(1, int(60 * sr) // down); pad = down * int(np.ceil(256 / down)); out = []  # block and pad multiples of down -> exact sample alignment
+    for a in range(0, len(x), blk):
+        b = min(a + blk, len(x)); a0, b0 = max(0, a - pad), min(len(x), b + pad)
+        y = resample_poly(x[a0:b0], up, down)
+        i0 = (a - a0) * up // down; out.append(y[i0:i0 + int(np.ceil((b - a) * up / down))])
+    return np.concatenate(out).astype(np.float32)
+
+
+def audio_format(path):
+    """sampling rate, channels, duration and format of a recording (and whether it can be analyzed as is)"""
+    i = sf.info(path)
+    return {"archivo": os.path.basename(path), "frecuencia_Hz": i.samplerate, "canales": i.channels, "duracion_s": round(i.duration, 3),
+            "formato": f"{i.format} {i.subtype}", "listo_para_analizar": i.samplerate == SR}
+
+
+def _read(path, max_seconds=None, resample=False, channel=1):
+    """read a recording as a mono float32 signal at 250 kHz.
+    channel: 1-based channel to use, or "mean" (average of all channels); ignored for mono files.
+    resample: if True, recordings at other sampling rates (>= 150 kHz) are resampled to 250 kHz; if False they are rejected."""
     info = sf.info(path)
-    if info.samplerate != SR: raise ValueError(f"{os.path.basename(path)}: {info.samplerate} Hz (se requiere 250000 Hz)")
-    frames = int(max_seconds * SR) if max_seconds else -1
+    if info.samplerate != SR:
+        if not resample: raise ValueError(f"{os.path.basename(path)}: {info.samplerate} Hz (se requiere 250000 Hz; active el ajuste automático de formato)")
+        if info.samplerate < MIN_SR: raise ValueError(f"{os.path.basename(path)}: {info.samplerate} Hz es muy baja (mínimo {MIN_SR} Hz para remuestrear)")
+    frames = int(max_seconds * info.samplerate) if max_seconds else -1
     x, _ = sf.read(path, dtype="float32", frames=frames, always_2d=True)
-    return np.ascontiguousarray(x[:, 0])
+    if x.shape[1] == 1: x = x[:, 0]                       # mono: the channel option does not apply
+    elif channel == "mean": x = x.mean(1)
+    else:
+        ch = int(channel)
+        if ch < 1 or ch > x.shape[1]: raise ValueError(f"{os.path.basename(path)}: tiene {x.shape[1]} canal(es); no existe el canal {ch}")
+        x = x[:, ch - 1]
+    x = np.ascontiguousarray(x)
+    return _resample(x, info.samplerate) if info.samplerate != SR else x
+
+
+def format_note(path, resample=False, channel=1):
+    """one row describing how a recording was read (for ajustes_de_formato.csv)"""
+    d = audio_format(path); notes = []
+    if d["frecuencia_Hz"] != SR and resample:
+        notes.append(f"remuestreada de {d['frecuencia_Hz']} a {SR} Hz")
+        if d["frecuencia_Hz"] < FULL_BAND_SR: notes.append(f"sin información por encima de {d['frecuencia_Hz'] // 2000} kHz: pueden perderse llamadas muy agudas")
+    if d["canales"] > 1: notes.append("promedio de los canales" if channel == "mean" else f"canal {channel} de {d['canales']}")
+    d["ajuste"] = "; ".join(notes) if notes else "ninguno"
+    return d
+
+
+def convert(files, out_dir, channel=1, progress=None):
+    """write copies of the recordings as 250 kHz, mono, 16-bit FLAC (for checking them in Raven or other programs).
+    Returns a table with the original format of each file and the result."""
+    os.makedirs(out_dir, exist_ok=True); rows = []
+    for i, f in enumerate(files):
+        name = os.path.basename(f)
+        if progress: progress(i, len(files), f"Convirtiendo {name} ({i + 1} de {len(files)})")
+        d = format_note(f, True, channel)
+        try:
+            x = _read(f, None, True, channel); dst = os.path.join(out_dir, os.path.splitext(name)[0] + ".flac")
+            if os.path.abspath(dst) == os.path.abspath(f): raise ValueError("el archivo convertido reemplazaría al original; escoja otra carpeta")
+            sf.write(dst, np.clip(x, -1, 1), SR, subtype="PCM_16"); d["convertido"] = dst
+        except Exception as e:
+            d["convertido"] = ""; d["ajuste"] = f"ERROR: {e}"
+        rows.append(d)
+    t = pd.DataFrame(rows); t.to_csv(os.path.join(out_dir, "conversion.csv"), index=False)
+    if progress: progress(len(files), len(files), "Listo")
+    return t
 
 
 def raven_table(c, classify=True):
@@ -274,22 +342,27 @@ def raven_table(c, classify=True):
 
 
 def run(files, out_dir, model_dir, summary=True, combined=True, classify=True, n_models=None, device="auto", threads=None,
-        max_seconds=None, progress=None):
+        max_seconds=None, progress=None, resample=False, channel=1):
     """Analyze a list of recordings. Writes one Raven selection table per recording (<name>.Table.1.selections.txt,
     one row per USV call) and all_calls.csv (all recordings). If summary: with classify, subtype_counts.csv and
     subtype_proportions.csv (calls of each subtype per recording, total, minutes analyzed, calls per minute);
     without classify (detection only, light detector), call_counts.csv (calls, minutes analyzed, calls per minute).
+    resample / channel: how recordings that are not 250-kHz mono are read (see _read); every recording that needed an
+    adjustment is listed in ajustes_de_formato.csv.
     progress(i, n, message) is called before / after each recording. Returns a dict with the output paths."""
     os.makedirs(out_dir, exist_ok=True); files = list(files)
     if progress: progress(0, len(files), "Cargando modelos...")
     det = Detector(model_dir, n_models, device, threads) if classify else CallDetector(model_dir, device, threads)
-    rows, errors, nmap, mins = [], [], {}, {}
+    rows, errors, nmap, mins, adj = [], [], {}, {}, []
+    fmt = {"resample": resample, "channel": channel}
     cols = ["start", "end", "n_subunits", "sequence", "subtype", "confidence"] if classify else ["start", "end"]
     for i, f in enumerate(files):
         name = os.path.basename(f); t0 = time.time()
         if progress: progress(i, len(files), f"Analizando {name} ({i + 1} de {len(files)})")
         try:
-            c, _ = det.process(f, max_seconds)
+            c, _ = det.process(f, max_seconds, fmt)
+            note = format_note(f, resample, channel)
+            if note["ajuste"] != "ninguno": adj.append(note)
             dur = sf.info(f).duration; mins[name] = min(dur, max_seconds) / 60 if max_seconds else dur / 60
         except Exception as e:
             errors.append({"archivo": name, "error": str(e)}); continue
@@ -307,7 +380,7 @@ def run(files, out_dir, model_dir, summary=True, combined=True, classify=True, n
         a.round(5).to_csv(os.path.join(out_dir, "all_calls.csv"), index=False); out["all_calls"] = os.path.join(out_dir, "all_calls.csv")
     if summary:
         names = [os.path.basename(f) for f in files if os.path.basename(f) in nmap]
-        m = pd.Series(mins).reindex(names).round(3)
+        m = pd.Series(mins, dtype=float).reindex(names).round(3)
         if classify:
             cnt = pd.crosstab(allc.archivo, allc.subtype).reindex(index=names, columns=LAB, fill_value=0) if len(allc) else \
                 pd.DataFrame(0, index=names, columns=LAB)
@@ -316,9 +389,11 @@ def run(files, out_dir, model_dir, summary=True, combined=True, classify=True, n
             cnt.div(tot.replace(0, np.nan), axis=0).round(4).assign(total=tot).to_csv(os.path.join(out_dir, "subtype_proportions.csv"))
             out["counts"] = os.path.join(out_dir, "subtype_counts.csv"); out["proportions"] = os.path.join(out_dir, "subtype_proportions.csv")
         else:
-            n = pd.Series(nmap).reindex(names)
-            pd.DataFrame({"VUS": n, "minutos": m, "VUS_por_minuto": (n / m).round(2)}).rename_axis("archivo").to_csv(os.path.join(out_dir, "call_counts.csv"))
+            n = pd.Series(nmap, dtype=float).reindex(names)
+            pd.DataFrame({"VUS": n.astype("Int64"), "minutos": m, "VUS_por_minuto": (n / m).round(2)}).rename_axis("archivo").to_csv(os.path.join(out_dir, "call_counts.csv"))
             out["counts"] = os.path.join(out_dir, "call_counts.csv")
     if errors: pd.DataFrame(errors).to_csv(os.path.join(out_dir, "errors.csv"), index=False)
+    if adj: pd.DataFrame(adj).to_csv(os.path.join(out_dir, "ajustes_de_formato.csv"), index=False); out["format_adjustments"] = os.path.join(out_dir, "ajustes_de_formato.csv")
+    out["n_adjusted"] = len(adj)
     if progress: progress(len(files), len(files), "Listo")
     return out

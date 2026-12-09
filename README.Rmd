@@ -35,6 +35,13 @@ knitr::opts_chunk$set(
 
 General information about the project (study system, goals, etc)
 
+## Programa "Analizar VUS" (Windows) y paquete usvtools
+
+Detección y clasificación automática de VUS de 50 kHz: instalación, formato de las grabaciones (250 kHz,
+ajuste automático de otras frecuencias y canales), resultados, desempeño, modelos y cómo se genera el
+instalador en [usv_app/README.md](usv_app/README.md). El instalador de Windows lo genera GitHub Actions
+(pestaña Actions, flujo *build-windows-installer*).
+
 ## Analysis
 
 * Analysis 1
