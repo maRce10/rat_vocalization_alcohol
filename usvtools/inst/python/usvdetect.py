@@ -362,8 +362,9 @@ def _homog_log(folder):
 
 
 def check_files(files, channel=1):
-    """review the format of the recordings before analysis. One row per recording with: estado = "listo" (250 kHz, one
-    channel), "convertido" (a valid 250-kHz copy from an earlier homogenize() exists; analizar = that copy),
+    """review the format of the recordings before analysis. Only the sampling rate must be 250 kHz; recordings with
+    several channels are analyzed with one channel (channel, the first by default) and need no conversion.
+    One row per recording with: estado = "listo" (250 kHz), "convertido" (a valid 250-kHz copy from an earlier homogenize() exists; analizar = that copy),
     "convertir" (needs homogenize()) or "no_se_puede" (motivo says why); analizar = file to analyze (empty if none yet)."""
     rows = []
     for f in files:
@@ -372,27 +373,28 @@ def check_files(files, channel=1):
             i = sf.info(f); r["frecuencia_Hz"], r["canales"] = i.samplerate, i.channels
         except Exception as e:
             r["estado"], r["motivo"] = "no_se_puede", f"no se puede leer ({e})"; rows.append(r); continue
-        if i.samplerate == SR and i.channels == 1:
+        if i.channels > 1 and channel != "mean" and int(channel) > i.channels:
+            r["estado"], r["motivo"] = "no_se_puede", f"no tiene el canal {channel} (tiene {i.channels})"
+        elif i.samplerate == SR:
             r["estado"], r["analizar"] = "listo", r["original"]
+            if i.channels > 1: r["motivo"] = f"{i.channels} canales: se analiza el canal {channel}"
         elif i.samplerate < MIN_SR:
             r["estado"], r["motivo"] = "no_se_puede", f"{i.samplerate} Hz es muy baja (mínimo {MIN_SR} Hz)"
-        elif i.channels > 1 and channel != "mean" and int(channel) > i.channels:
-            r["estado"], r["motivo"] = "no_se_puede", f"no tiene el canal {channel} (tiene {i.channels})"
         else:
             dst = _homog_target(f); log = _homog_log(os.path.dirname(dst)); ok = False
             if os.path.exists(dst) and os.path.getmtime(dst) >= os.path.getmtime(f) and len(log) and "original" in log:
                 m = log[(log.original == r["original"]) & (log.convertido == os.path.normpath(dst))]
                 ok = len(m) > 0 and (i.channels == 1 or str(m.iloc[-1].get("canal_usado", "")) == str(channel))
             r["estado"], r["analizar"] = ("convertido", os.path.normpath(dst)) if ok else ("convertir", "")
-            r["motivo"] = f"{i.samplerate} Hz, {i.channels} canal(es)"
+            r["motivo"] = f"{i.samplerate} Hz"
         rows.append(r)
     return pd.DataFrame(rows)
 
 
 def homogenize(files, channel=1, progress=None):
-    """convert the recordings that are not 250 kHz / one channel into 250-kHz mono 16-bit FLAC copies in a subfolder
-    "convertidas_250kHz" next to each original (originals are never modified; recordings already at 250 kHz mono are
-    left as they are). Each subfolder gets a conversion.csv. Returns check_files() after converting: column analizar
+    """convert the recordings that are not at 250 kHz into 250-kHz mono 16-bit FLAC copies (channel `channel`, the first
+    by default) in a subfolder "convertidas_250kHz" next to each original (originals are never modified; recordings
+    already at 250 kHz, with any number of channels, are left as they are). Each subfolder gets a conversion.csv. Returns check_files() after converting: column analizar
     has the file to analyze for every recording that can be analyzed."""
     t = check_files(files, channel); todo = t[t.estado == "convertir"]
     for k, (_, r) in enumerate(todo.iterrows()):
@@ -445,7 +447,9 @@ def run(files, out_dir, model_dir, summary=True, combined=True, classify=True, n
         except Exception as e:
             errors.append({"archivo": name, "error": str(e)}); continue
         if c is None: c = pd.DataFrame(columns=cols)
-        c = c.copy(); c["duration_ms"] = ((c.end - c.start) * 1000).astype(float)
+        c = c.copy(); c[["start", "end"]] = c[["start", "end"]].astype(float)          # empty table: object dtype
+        if "confidence" in c: c["confidence"] = c["confidence"].astype(float)
+        c["duration_ms"] = ((c.end - c.start) * 1000).astype(float)
         base = os.path.splitext(name)[0]
         raven_table(c, classify).to_csv(os.path.join(out_dir, base + ".Table.1.selections.txt"), sep="\t", index=False)
         rows.append(c.assign(archivo=name, ruta=f)); nmap[name] = len(c)

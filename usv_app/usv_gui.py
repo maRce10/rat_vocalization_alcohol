@@ -3,8 +3,9 @@
 Programa de escritorio (tkinter) que aplica los modelos de usvdetect a las grabaciones escogidas.
 Se empaqueta como programa de Windows con PyInstaller (ver build_windows.bat).
 Uso de desarrollo: python usv_gui.py [--files a.flac b.flac] [--out carpeta]
-Formato: solo se analizan grabaciones a 250 kHz y un canal. Al agregar grabaciones se revisa su formato; las que no
-cumplan hay que homogeneizarlas (copias a 250 kHz, un canal, en una subcarpeta convertidas_250kHz junto a los originales).
+Formato: solo se analizan grabaciones a 250 kHz (en las de varios canales se usa el primero). Al agregar grabaciones se
+revisa su frecuencia de muestreo; las que no estén a 250 kHz hay que homogeneizarlas (copias a 250 kHz en una subcarpeta
+convertidas_250kHz junto a los originales).
 """
 import os, sys, threading, queue, time, traceback, subprocess, argparse
 import tkinter as tk
@@ -22,7 +23,6 @@ MODEL_DIR = os.environ.get("USVTOOLS_MODELS") or os.path.join(BASE, "modelos")
 AUDIO_EXT = (".wav", ".flac", ".aif", ".aiff", ".w64", ".rf64")   # = usvdetect.AUDIO_EXT
 HOMOG_DIR = "convertidas_250kHz"                                   # = usvdetect.HOMOG_DIR
 MARK = {"listo": "✓", "convertido": "✓", "convertir": "⚠", "no_se_puede": "✗"}
-CHANNELS = ["1", "2", "3", "4", "promedio de los canales"]
 
 
 class Cancelled(Exception):
@@ -44,7 +44,7 @@ class App(tk.Tk):
         pad = dict(padx=10, pady=6)
 
         # 1. recordings
-        f1 = ttk.LabelFrame(self, text="1. Grabaciones (wav, flac o aiff; a 250 kHz y un canal)", style="H.TLabelframe"); f1.pack(fill="both", expand=True, **pad)
+        f1 = ttk.LabelFrame(self, text="1. Grabaciones (wav, flac o aiff; a 250 kHz)", style="H.TLabelframe"); f1.pack(fill="both", expand=True, **pad)
         bar = ttk.Frame(f1); bar.pack(fill="x", padx=6, pady=4)
         ttk.Button(bar, text="Agregar archivos...", command=self.add_files).pack(side="left")
         ttk.Button(bar, text="Agregar carpeta...", command=self.add_folder).pack(side="left", padx=6)
@@ -59,13 +59,11 @@ class App(tk.Tk):
         self.n_lbl = ttk.Label(f1, text="0 grabaciones"); self.n_lbl.pack(anchor="w", padx=6, pady=(0, 4))
         # format of the recordings
         ff = ttk.Frame(f1); ff.pack(fill="x", padx=6, pady=(0, 6))
-        self.channel = tk.StringVar(value="1"); self.review = None
+        self.review = None
         self.fmt_lbl = tk.Label(ff, text="Agregue las grabaciones: su formato se revisa al agregarlas.", anchor="w", justify="left", font=("Segoe UI", 10, "bold"))
         self.fmt_lbl.pack(fill="x")
         fr = ttk.Frame(ff); fr.pack(fill="x", pady=(2, 0))
-        ttk.Label(fr, text="Canal a usar en grabaciones de varios canales:").pack(side="left")
-        cb = ttk.Combobox(fr, values=CHANNELS, textvariable=self.channel, width=22, state="readonly"); cb.pack(side="left", padx=6)
-        cb.bind("<<ComboboxSelected>>", lambda e: self.refresh_review(ask=False))
+        ttk.Label(fr, text="En grabaciones de varios canales se analiza el primer canal.").pack(side="left")
         self.homog_btn = ttk.Button(fr, text="Homogeneizar (convertir a 250 kHz)", command=self.start_homogenize, state="disabled")
         self.homog_btn.pack(side="right")
 
@@ -151,7 +149,7 @@ class App(tk.Tk):
         for i, p in enumerate(self.files):
             r = st.get(p)
             if r is None: self.lb.insert("end", p); continue
-            extra = {"listo": "", "convertido": "   (se analiza la copia a 250 kHz)", "convertir": f"   ({r.motivo}: hay que homogeneizar)",
+            extra = {"listo": f"   ({r.motivo})" if r.motivo else "", "convertido": "   (se analiza la copia a 250 kHz)", "convertir": f"   ({r.motivo}: hay que homogeneizar)",
                      "no_se_puede": f"   (NO se puede analizar: {r.motivo})"}[r.estado]
             self.lb.insert("end", f"{MARK[r.estado]} {p}{extra}")
             self.lb.itemconfig(i, foreground={"convertir": "#b26a00", "no_se_puede": "#c62828"}.get(r.estado, "black"))
@@ -166,8 +164,7 @@ class App(tk.Tk):
 
     # ---- format of the recordings
     def channel_arg(self):
-        c = self.channel.get()
-        return "mean" if c.startswith("promedio") else int(c)
+        return 1          # recordings with several channels: the first channel is analyzed
 
     def refresh_review(self, ask=True):
         """review sampling rate / channels of the listed recordings and show what has to be done"""
@@ -180,24 +177,24 @@ class App(tk.Tk):
         n = self.review.estado.value_counts(); n_conv, n_bad = int(n.get("convertir", 0)), int(n.get("no_se_puede", 0))
         n_ok = len(self.files) - n_conv - n_bad
         if n_conv == 0 and n_bad == 0:
-            self.fmt_lbl.config(text=f"✓ Las {n_ok} grabaciones están a 250 kHz y un canal: listas para analizar.", fg="#2e7d32")
+            self.fmt_lbl.config(text=f"✓ Las {n_ok} grabaciones están a 250 kHz: listas para analizar.", fg="#2e7d32")
         else:
             parts = []
-            if n_conv: parts.append(f"⚠ {n_conv} no están a 250 kHz y un canal: presione \"Homogeneizar\"")
+            if n_conv: parts.append(f"⚠ {n_conv} no están a 250 kHz: presione \"Homogeneizar\"")
             if n_bad: parts.append(f"✗ {n_bad} no se pueden analizar (quítelas de la lista)")
             self.fmt_lbl.config(text="; ".join(parts) + f".  {n_ok} listas.", fg="#c62828")
         self.homog_btn.config(state="normal" if n_conv else "disabled"); self.status.config(text="Listo.")
         if not ask: return
         for r in self.review.itertuples():
-            if r.estado != "listo": self.write(f"{MARK[r.estado]} {os.path.basename(r.original)}: {r.motivo or r.estado}")
+            if r.estado != "listo" or r.motivo: self.write(f"{MARK[r.estado]} {os.path.basename(r.original)}: {r.motivo or r.estado}")
         if n_bad:
             bad = self.review[self.review.estado == "no_se_puede"]
             lst = "\n".join(f"  {os.path.basename(r.original)}: {r.motivo}" for r in bad.head(10).itertuples()) + ("\n  ..." if len(bad) > 10 else "")
             if messagebox.askyesno(APP_NAME, f"{n_bad} grabaciones no se pueden analizar:\n{lst}\n\n¿Quitarlas de la lista?"):
                 self.files = [f for f in self.files if f not in set(bad.original)]; self.refresh_review(ask=False)
         if n_conv and messagebox.askyesno(APP_NAME,
-                f"{n_conv} de {len(self.files)} grabaciones no están a 250 kHz y un canal.\n\n"
-                "Los modelos solo analizan grabaciones a 250 kHz y un canal, así que hay que homogeneizarlas: "
+                f"{n_conv} de {len(self.files)} grabaciones no están a 250 kHz.\n\n"
+                "Los modelos se entrenaron con grabaciones a 250 kHz y solo analizan grabaciones a esa frecuencia, así que hay que homogeneizarlas: "
                 f"se guardan copias a 250 kHz en una subcarpeta \"{HOMOG_DIR}\" junto a cada original "
                 "(los originales no se modifican).\n\n¿Homogeneizar ahora?"):
             self.start_homogenize()
@@ -217,7 +214,7 @@ class App(tk.Tk):
         if n_bad:
             messagebox.showerror(APP_NAME, f"{n_bad} grabaciones no se pueden analizar (marcadas con ✗). Quítelas de la lista antes de analizar."); return
         if n_conv:
-            if messagebox.askyesno(APP_NAME, f"{n_conv} grabaciones no están a 250 kHz y un canal (marcadas con ⚠). "
+            if messagebox.askyesno(APP_NAME, f"{n_conv} grabaciones no están a 250 kHz (marcadas con ⚠). "
                                    "No se puede analizar hasta homogeneizarlas.\n\n¿Homogeneizar ahora?"): self.start_homogenize()
             return
         out = self.out.get().strip()

@@ -61,27 +61,27 @@ Los modelos se entrenaron con espectrogramas de grabaciones a **250 kHz**: venta
 |---|---|
 | **Formato del archivo** | WAV, FLAC o AIFF (`.wav`, `.flac`, `.aif`, `.aiff`; también `.w64`, `.rf64`), en mayúsculas o minúsculas |
 | **Frecuencia de muestreo** | **250 kHz**. Las grabaciones a otras frecuencias (150 kHz o más) hay que **homogeneizarlas** primero con el botón del programa (ver abajo); el programa no analiza nada que no esté a 250 kHz |
-| **Canales** | Uno. Las grabaciones de varios canales también se homogeneizan: se usa el canal escogido (1 por defecto) o el promedio de todos |
+| **Canales** | Cualquier número. En grabaciones de varios canales se analiza el **primer canal**; no hace falta convertirlas |
 | **Profundidad** | Cualquiera (16 o 24 bits, enteros o punto flotante) |
 | **Duración** | Cualquiera. Se puede analizar solo los primeros minutos |
 
 ### Revisión del formato y homogeneización
 
-El programa **solo analiza grabaciones a 250 kHz y un canal**. Para que nadie analice por error grabaciones en otro formato:
+El programa **solo analiza grabaciones a 250 kHz**, la frecuencia de todas las grabaciones con que se entrenaron los modelos. Para que nadie analice por error grabaciones en otro formato:
 
-1. **Al agregar grabaciones** (archivos o carpeta), el programa revisa en ese momento la frecuencia de muestreo y los canales de cada una. En la lista, cada grabación queda marcada:
-   - **✓** lista (250 kHz, un canal), o ya homogeneizada antes (se analiza su copia a 250 kHz);
-   - **⚠** no está a 250 kHz o tiene varios canales: hay que homogeneizarla;
-   - **✗** no se puede analizar (menos de 150 kHz, archivo dañado o no tiene el canal escogido). El programa ofrece quitarlas de la lista.
+1. **Al agregar grabaciones** (archivos o carpeta), el programa revisa en ese momento la frecuencia de muestreo de cada una. En la lista, cada grabación queda marcada:
+   - **✓** lista (a 250 kHz), o ya homogeneizada antes (se analiza su copia a 250 kHz);
+   - **⚠** no está a 250 kHz: hay que homogeneizarla;
+   - **✗** no se puede analizar (menos de 150 kHz o archivo dañado). El programa ofrece quitarlas de la lista.
 
    Debajo de la lista, un mensaje en verde o rojo resume el estado.
 2. Si hay grabaciones con **⚠**, el programa avisa que hay que **homogeneizarlas** y pregunta si hacerlo ahora. También se puede hacer después con el botón **Homogeneizar (convertir a 250 kHz)**.
-3. **Homogeneizar** guarda una copia a 250 kHz, un canal, en FLAC de 16 bits, de cada grabación con ⚠, en una subcarpeta **`convertidas_250kHz`** dentro de la carpeta de esa grabación. Los originales no se modifican, y las grabaciones que ya están a 250 kHz no se copian. Cada subcarpeta tiene un `conversion.csv` con la ruta original, la frecuencia y los canales originales, el canal usado y el ajuste hecho.
-4. El botón **Analizar** no funciona mientras haya grabaciones con ⚠ o ✗. Al analizar, el programa usa automáticamente las copias a 250 kHz en lugar de los originales.
+3. **Homogeneizar** guarda una copia a 250 kHz (primer canal, FLAC de 16 bits) de cada grabación con ⚠, en una subcarpeta **`convertidas_250kHz`** dentro de la carpeta de esa grabación. Los originales no se modifican, y las grabaciones que ya están a 250 kHz no se copian. Cada subcarpeta tiene un `conversion.csv` con la ruta original, la frecuencia y los canales originales y el ajuste hecho.
+4. El botón **Analizar** no corre los modelos mientras haya grabaciones con ⚠ o ✗. Al analizar, el programa usa automáticamente las copias a 250 kHz en lugar de los originales.
 
-Si después vuelve a agregar la misma carpeta, el programa encuentra las copias ya hechas y no las vuelve a convertir. Solo lo hace si el original cambió o si escogió otro canal. Al agregar una carpeta con subcarpetas, las carpetas `convertidas_250kHz` se omiten, para no contar dos veces la misma grabación.
+Si después vuelve a agregar la misma carpeta, el programa encuentra las copias ya hechas y no las vuelve a convertir. Solo lo hace si el original cambió. Al agregar una carpeta con subcarpetas, las carpetas `convertidas_250kHz` se omiten, para no contar dos veces la misma grabación.
 
-**Grabaciones de varios canales:** antes de homogeneizar, escoja en **"Canal a usar en grabaciones de varios canales"** el canal del micrófono de la rata (1, 2, 3, 4 o el promedio). Las grabaciones de un solo canal no se ven afectadas.
+**Grabaciones de varios canales:** se analiza siempre el **primer canal**, tanto en grabaciones a 250 kHz (que no se convierten) como en las copias homogeneizadas. Si el micrófono de la rata está en otro canal, separe ese canal antes (por ejemplo en Audacity o Raven).
 
 **Limitación importante:** remuestrear no recupera información que la grabación no tiene. Una grabación a una frecuencia *f* solo contiene sonidos de hasta *f*/2. Por eso:
 
@@ -117,6 +117,7 @@ Tiempos aproximados en una computadora sin tarjeta gráfica, para una grabación
 | `subtype_counts.csv` | VUS de cada subtipo por grabación, total, minutos analizados y VUS por minuto (opción resumen) |
 | `subtype_proportions.csv` | Proporción de cada subtipo por grabación (opción resumen) |
 | `call_counts.csv` | VUS, minutos y VUS por minuto por grabación ("Solo detectar" con resumen) |
+| `ajustes_de_formato.csv` | Grabaciones de varios canales, indicando que se analizó el canal 1 (si las hay) |
 | `errors.csv` | Grabaciones que no se pudieron analizar y por qué (si las hay) |
 
 Las cuentas son de **llamadas completas**: las sub-unidades a menos de 5 ms entre sí forman una sola llamada.
