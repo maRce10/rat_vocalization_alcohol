@@ -38,7 +38,9 @@ RESULTADOS (en la carpeta escogida)
  subtype_counts.csv                   número de vocalizaciones de cada subtipo por grabación (opción resumen)
  subtype_proportions.csv              proporción de cada subtipo por grabación (opción resumen)
  call_counts.csv                      número de VUS y VUS por minuto por grabación (opción "Solo detectar" + resumen)
- ajustes_de_formato.csv               grabaciones de varios canales (se analizó el canal 1), si las hay
+ ajustes_de_formato.csv               grabaciones analizadas a partir de su copia a 250 kHz y de varios canales
+ Todos los resultados llevan el nombre y la ruta de la grabación original (también si se analizó su copia a 250 kHz;
+ los tiempos son los mismos).
  errors.csv                           grabaciones que no se pudieron analizar (si las hay)
 
 DESEMPEÑO (18 grabaciones independientes): detecta el 94% de las vocalizaciones; el 91% de las detecciones

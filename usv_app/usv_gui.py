@@ -226,9 +226,11 @@ class App(tk.Tk):
         except ValueError: messagebox.showerror(APP_NAME, "El número de minutos no es válido."); return
         self.cancel.clear(); self.go_btn.config(state="disabled"); self.cancel_btn.config(state="normal"); self.open_btn.config(state="disabled")
         self.pb["value"] = 0; self.t0 = time.time()
-        todo = list(dict.fromkeys(self.review.analizar))   # an original and its 250-kHz copy both in the list -> analyzed once
+        todo = {}                                           # analyzed file -> original (an original and its copy both listed -> once)
+        for an, orig in zip(self.review.analizar, self.review.original):
+            if an not in todo or todo[an] == an: todo[an] = orig     # prefer the original's name over the copy's
         if len(todo) < len(self.review): self.write(f"{len(self.review) - len(todo)} grabaciones repetidas (un original y su copia a 250 kHz): se analizan una sola vez.")
-        args = dict(files=todo, out_dir=out, summary=self.what.get() == "sum", classify=self.task.get() == "classify",
+        args = dict(files=list(todo), originals=list(todo.values()), out_dir=out, summary=self.what.get() == "sum", classify=self.task.get() == "classify",
                     n_models=1 if self.mode.get() == "fast" else None, max_seconds=mins * 60 if mins > 0 else None,
                     resample=False, channel=1)
         self.worker = threading.Thread(target=self.run_worker, args=(args, "analyze"), daemon=True); self.worker.start()

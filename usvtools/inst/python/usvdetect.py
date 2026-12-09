@@ -463,29 +463,43 @@ def raven_table(c, classify=True):
 
 
 def run(files, out_dir, model_dir, summary=True, combined=True, classify=True, n_models=None, device="auto", threads=None,
-        max_seconds=None, progress=None, resample=False, channel=1):
+        max_seconds=None, progress=None, resample=False, channel=1, originals=None):
     """Analyze a list of recordings. Writes one Raven selection table per recording (<name>.Table.1.selections.txt,
     one row per USV call) and all_calls.csv (all recordings). If summary: with classify, subtype_counts.csv and
     subtype_proportions.csv (calls of each subtype per recording, total, minutes analyzed, calls per minute);
     without classify (detection only, light detector), call_counts.csv (calls, minutes analyzed, calls per minute).
     resample / channel: how recordings that are not 250-kHz mono are read (see _read); every recording that needed an
     adjustment is listed in ajustes_de_formato.csv.
+    originals: optional list (same order as files) with the original recording of each file, when files are the 250-kHz
+    copies made by homogenize(). All outputs then refer to the original (name and path; times are the same, resampling
+    does not change them); the analyzed copy is listed in ajustes_de_formato.csv.
+    Recordings with the same name in different folders get _2, _3... in their output names.
     progress(i, n, message) is called before / after each recording. Returns a dict with the output paths."""
     os.makedirs(out_dir, exist_ok=True); files = list(files)
+    origs = [os.path.normpath(o) for o in originals] if originals is not None else [os.path.normpath(f) for f in files]
+    if len(origs) != len(files): raise ValueError("originals must have the same length as files")
+    onames, seen = [], {}
+    for o in origs:                                        # output names: original file name, unique
+        nm = os.path.basename(o); k = seen.get(nm.lower(), 0) + 1; seen[nm.lower()] = k
+        onames.append(nm if k == 1 else f"{os.path.splitext(nm)[0]}_{k}{os.path.splitext(nm)[1]}")
     if progress: progress(0, len(files), "Cargando modelos...")
     det = Detector(model_dir, n_models, device, threads) if classify else CallDetector(model_dir, device, threads)
     rows, errors, nmap, mins, adj = [], [], {}, {}, []
     fmt = {"resample": resample, "channel": channel}
     cols = ["start", "end", "n_subunits", "sequence", "subtype", "confidence"] if classify else ["start", "end"]
     for i, f in enumerate(files):
-        name = os.path.basename(f); t0 = time.time()
+        name = onames[i]; orig = origs[i]; t0 = time.time()
         if progress: progress(i, len(files), f"Analizando {name} ({i + 1} de {len(files)})")
         try:
             msg = f"Analizando {name} ({i + 1} de {len(files)})"
             det.sub = (lambda fr, i=i, msg=msg: progress(i + fr, len(files), msg)) if progress else None
             c, _ = det.process(f, max_seconds, fmt)
-            note = format_note(f, resample, channel)
-            if note["ajuste"] != "ninguno": adj.append(note)
+            if os.path.normcase(os.path.abspath(orig)) != os.path.normcase(os.path.abspath(f)):
+                note = format_note(orig, True, channel); note["archivo"] = name; note["ruta_original"] = orig; note["copia_analizada"] = f
+                note["ajuste"] = "se analizó la copia a 250 kHz (" + note["ajuste"] + ")"; adj.append(note)
+            else:
+                note = format_note(f, resample, channel); note["archivo"] = name
+                if note["ajuste"] != "ninguno": adj.append(note)
             dur = sf.info(f).duration; mins[name] = min(dur, max_seconds) / 60 if max_seconds else dur / 60
         except Exception as e:
             errors.append({"archivo": name, "error": str(e)}); continue
@@ -495,7 +509,7 @@ def run(files, out_dir, model_dir, summary=True, combined=True, classify=True, n
         c["duration_ms"] = ((c.end - c.start) * 1000).astype(float)
         base = os.path.splitext(name)[0]
         raven_table(c, classify).to_csv(os.path.join(out_dir, base + ".Table.1.selections.txt"), sep="\t", index=False)
-        rows.append(c.assign(archivo=name, ruta=f)); nmap[name] = len(c)
+        rows.append(c.assign(archivo=name, ruta=orig)); nmap[name] = len(c)
         if progress: progress(i + 1, len(files), f"{name}: {len(c)} VUS ({time.time() - t0:.0f} s)")
     out = {"n_files": len(files), "n_ok": len(nmap), "errors": errors, "device": det.dev, "n_model_sets": det.n_sets, "classify": classify}
     allc = pd.concat(rows, ignore_index=True) if rows else pd.DataFrame(columns=["archivo", "subtype"] + cols)
@@ -504,18 +518,19 @@ def run(files, out_dir, model_dir, summary=True, combined=True, classify=True, n
         if classify: a["subtype"] = a.subtype.map(LAB_ES)
         a.round(5).to_csv(os.path.join(out_dir, "all_calls.csv"), index=False); out["all_calls"] = os.path.join(out_dir, "all_calls.csv")
     if summary:
-        names = [os.path.basename(f) for f in files if os.path.basename(f) in nmap]
+        names = [nm for nm in onames if nm in nmap]; rmap = dict(zip(onames, origs))
+        ruta = pd.Series([rmap[nm] for nm in names], index=names)
         m = pd.Series(mins, dtype=float).reindex(names).round(3)
         if classify:
             cnt = pd.crosstab(allc.archivo, allc.subtype).reindex(index=names, columns=LAB, fill_value=0) if len(allc) else \
                 pd.DataFrame(0, index=names, columns=LAB)
             cnt.columns = [LAB_ES[l] for l in LAB]; cnt.index.name = "archivo"; tot = cnt.sum(1)
-            cnt.assign(total=tot, minutos=m, VUS_por_minuto=(tot / m).round(2)).to_csv(os.path.join(out_dir, "subtype_counts.csv"))
+            cnt.assign(total=tot, minutos=m, VUS_por_minuto=(tot / m).round(2), ruta=ruta).to_csv(os.path.join(out_dir, "subtype_counts.csv"))
             cnt.div(tot.replace(0, np.nan), axis=0).round(4).assign(total=tot).to_csv(os.path.join(out_dir, "subtype_proportions.csv"))
             out["counts"] = os.path.join(out_dir, "subtype_counts.csv"); out["proportions"] = os.path.join(out_dir, "subtype_proportions.csv")
         else:
             n = pd.Series(nmap, dtype=float).reindex(names)
-            pd.DataFrame({"VUS": n.astype("Int64"), "minutos": m, "VUS_por_minuto": (n / m).round(2)}).rename_axis("archivo").to_csv(os.path.join(out_dir, "call_counts.csv"))
+            pd.DataFrame({"VUS": n.astype("Int64"), "minutos": m, "VUS_por_minuto": (n / m).round(2), "ruta": ruta}).rename_axis("archivo").to_csv(os.path.join(out_dir, "call_counts.csv"))
             out["counts"] = os.path.join(out_dir, "call_counts.csv")
     if errors: pd.DataFrame(errors).to_csv(os.path.join(out_dir, "errors.csv"), index=False)
     if adj: pd.DataFrame(adj).to_csv(os.path.join(out_dir, "ajustes_de_formato.csv"), index=False); out["format_adjustments"] = os.path.join(out_dir, "ajustes_de_formato.csv")

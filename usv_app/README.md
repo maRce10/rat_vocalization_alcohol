@@ -130,8 +130,10 @@ Con grabaciones que originalmente estaban por debajo de 230 kHz (por ejemplo, 19
 | `subtype_counts.csv` | VUS de cada subtipo por grabación, total, minutos analizados y VUS por minuto (opción resumen) |
 | `subtype_proportions.csv` | Proporción de cada subtipo por grabación (opción resumen) |
 | `call_counts.csv` | VUS, minutos y VUS por minuto por grabación ("Solo detectar" con resumen) |
-| `ajustes_de_formato.csv` | Grabaciones de varios canales, indicando que se analizó el canal 1 (si las hay) |
+| `ajustes_de_formato.csv` | Grabaciones analizadas a partir de su copia a 250 kHz (con la ruta de la copia) y grabaciones de varios canales (se analizó el canal 1), si las hay |
 | `errors.csv` | Grabaciones que no se pudieron analizar y por qué (si las hay) |
+
+**Todos los resultados se refieren a la grabación original**, también cuando se analizó su copia homogeneizada a 250 kHz: los nombres de las tablas, la columna `archivo` y la columna `ruta` son los del original, y los tiempos son los mismos (remuestrear no cambia los tiempos), así que las tablas de Raven se pueden abrir sobre el original o sobre la copia. `ajustes_de_formato.csv` indica qué grabaciones se analizaron a partir de su copia y dónde está. Si dos grabaciones de carpetas distintas tienen el mismo nombre, la segunda lleva `_2` en sus resultados (la columna `ruta` dice cuál es cuál).
 
 Las cuentas son de **llamadas completas**: las sub-unidades a menos de 5 ms entre sí forman una sola llamada.
 

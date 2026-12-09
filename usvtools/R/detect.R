@@ -72,7 +72,11 @@ usv_detect <- function(files, out_dir, summary = TRUE, classify = TRUE, mode = c
                                nrow(conv), nrow(chk), paste(utils::head(basename(conv$original), 5), collapse = ", ")), call. = FALSE)
   dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
   if (is.null(progress)) progress <- function(i, n, msg) message(msg)
-  res <- .usv_py()$run(files = as.list(unique(chk$analizar)),   # an original and its 250-kHz copy both given -> analyzed once out_dir = normalizePath(out_dir, winslash = "/"), model_dir = usv_models_dir(),
+  chk <- chk[order(chk$original == chk$analizar), ]        # an original and its 250-kHz copy both given -> analyzed once,
+  keep <- !duplicated(chk$analizar)                       # named after the original
+  # outputs are named after the originals
+  res <- .usv_py()$run(files = as.list(chk$analizar[keep]), originals = as.list(chk$original[keep]),
+                       out_dir = normalizePath(out_dir, winslash = "/"), model_dir = usv_models_dir(),
                        summary = summary, combined = TRUE, classify = classify, n_models = if (mode == "fast") 1L else NULL,
                        max_seconds = if (!is.null(max_minutes) && max_minutes > 0) max_minutes * 60 else NULL,
                        resample = FALSE, channel = 1L, progress = progress)
