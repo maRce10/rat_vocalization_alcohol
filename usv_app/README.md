@@ -21,15 +21,11 @@ Requisitos: Windows 10 u 11 de 64 bits, unos 2 GB de espacio libre y 8 GB de RAM
 
 ### 1. Descargar el instalador
 
-El instalador lo genera GitHub automáticamente cada vez que cambia el programa. Para bajarlo hace falta una cuenta de GitHub (gratuita).
+**Descarga directa:** [AnalizarVUS_instalador.exe](https://github.com/maRce10/rat_vocalization_alcohol/releases/latest/download/AnalizarVUS_instalador.exe) (unos 320 MB). No hace falta cuenta de GitHub.
 
-1. Inicie sesión en [github.com](https://github.com).
-2. Abra la lista de compilaciones: [Actions → build-windows-installer](https://github.com/maRce10/rat_vocalization_alcohol/actions/workflows/build_windows.yml).
-3. Haga clic en la ejecución más reciente que tenga una marca verde ✓ (la primera de la lista).
-4. Baje hasta la sección **Artifacts** y haga clic en **AnalizarVUS_instalador**. Se descarga un archivo `AnalizarVUS_instalador.zip` de unos 320 MB.
-5. Abra la carpeta Descargas, haga clic derecho sobre el `.zip` → **Extraer todo** → **Extraer**. Dentro está `AnalizarVUS_instalador.exe`.
+Ese enlace siempre baja la versión más reciente. También puede abrir la página de [versiones (Releases)](https://github.com/maRce10/rat_vocalization_alcohol/releases/latest) y hacer clic en `AnalizarVUS_instalador.exe` en la sección **Assets**.
 
-Cada instalador queda disponible 30 días. Si la lista no tiene ninguna ejecución reciente, pida a quien mantiene el repositorio que vuelva a correr la compilación (botón **Run workflow** en esa misma página).
+El navegador puede advertir que el archivo "no se descarga con frecuencia" o "podría ser peligroso", porque no está firmado digitalmente. En Edge: pase el ratón sobre la descarga → **⋯** → **Conservar** → **Mostrar más** → **Conservar de todas formas**. En Chrome: **Descargar de todas formas** (o **Conservar**).
 
 ### 2. Instalar
 
@@ -47,13 +43,13 @@ El programa usa la tarjeta gráfica solo si la versión de PyTorch incluida la r
 
 ### Actualizar o desinstalar
 
-- **Actualizar:** descargue el instalador nuevo y ejecútelo encima; reemplaza la versión anterior y no hace falta desinstalar antes.
+- **Actualizar:** descargue el instalador nuevo desde el mismo enlace y ejecútelo encima; reemplaza la versión anterior y no hace falta desinstalar antes.
 - **Desinstalar:** Configuración → Aplicaciones → **Analizar VUS** → Desinstalar. Los resultados que guardó en otras carpetas no se borran.
 
 ### Si algo falla
 
 - **El antivirus borra o bloquea el `.exe`:** es un falso positivo frecuente con programas empaquetados con PyInstaller. Restaure el archivo desde la cuarentena del antivirus o pida al encargado de informática que lo permita.
-- **No aparece la sección Artifacts:** no ha iniciado sesión en GitHub, o la ejecución todavía está corriendo (círculo amarillo) o falló (✗ roja). Escoja otra con ✓ verde.
+- **El enlace de descarga da error 404:** todavía no se ha publicado ninguna versión, o se está compilando una nueva (tarda unos 15 minutos). Como alternativa, en [Actions → build-windows-installer](https://github.com/maRce10/rat_vocalization_alcohol/actions/workflows/build_windows.yml) (con sesión iniciada en GitHub) abra la ejecución más reciente con ✓ verde y descargue el artefacto **AnalizarVUS_instalador** (un `.zip` con el `.exe`, disponible 30 días).
 - **El programa se cierra o se queda sin memoria con grabaciones largas:** cierre otros programas o use una computadora con más RAM.
 - **Alternativa sin instalador:** el paquete de R `usvtools` hace lo mismo desde R (ver [Uso desde R](#uso-desde-r)).
 
@@ -170,7 +166,7 @@ usvtools::usv_app()                                          # interfaz en el na
   2. copia los modelos a `usv_app/modelos`;
   3. empaqueta el programa con PyInstaller (`usv_gui.spec`);
   4. arma el instalador con Inno Setup (`setup.iss`);
-  5. publica `AnalizarVUS_instalador.exe` como artefacto durante 30 días.
+  5. publica `AnalizarVUS_instalador.exe` como artefacto (30 días) y, en la rama `master`, en el Release `v<versión>` (la versión sale de `AppVersion` en `setup.iss`; si se recompila la misma versión, se reemplaza el `.exe` de ese Release). Para sacar una versión nueva, cambie `AppVersion` en `setup.iss` y `VERSION` en `usv_gui.py`.
 - **Manual (en una computadora con Windows):** ejecute `build_windows.bat` en esta carpeta. Necesita Python 3.11 y, para el instalador, Inno Setup 6. Antes copie la carpeta `usvtools/dist/modelos_usv` como `usv_app/modelos`.
 
 Archivos de esta carpeta: `usv_gui.py` (interfaz, tkinter), `usv_gui.spec` (PyInstaller), `setup.iss` (Inno Setup), `build_windows.bat` (compilación manual). El motor de análisis es `usvtools/inst/python/usvdetect.py`.

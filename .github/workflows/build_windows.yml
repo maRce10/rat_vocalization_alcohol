@@ -1,11 +1,14 @@
 # Builds the "Analizar VUS" Windows installer (PyInstaller + Inno Setup) on a GitHub Windows runner.
-# Result: artifact "AnalizarVUS_instalador" (AnalizarVUS_instalador.exe) on the run page (Actions tab).
+# Result: GitHub Release v<AppVersion> (version from usv_app/setup.iss) with AnalizarVUS_instalador.exe,
+# plus a 30-day artifact on the run page. Rebuilding the same version replaces the .exe in that release.
 name: build-windows-installer
 on:
   workflow_dispatch:
   push:
     branches: [master]
     paths: ["usv_app/**", "usvtools/inst/python/**", "usvtools/dist/modelos_usv/**", ".github/workflows/build_windows.yml"]
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: windows-latest
@@ -45,3 +48,28 @@ jobs:
           name: AnalizarVUS_instalador
           path: usv_app/instalador/AnalizarVUS_instalador.exe
           retention-days: 30
+      - name: App version (from setup.iss)
+        id: ver
+        shell: pwsh
+        run: |
+          $v = (Select-String -Path setup.iss -Pattern '^AppVersion=(.+)$').Matches[0].Groups[1].Value.Trim()
+          "version=$v" >> $env:GITHUB_OUTPUT
+      - name: Publish GitHub Release
+        if: github.ref == 'refs/heads/master'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.ver.outputs.version }}
+          name: Analizar VUS ${{ steps.ver.outputs.version }} (instalador para Windows)
+          target_commitish: ${{ github.sha }}
+          make_latest: true
+          files: usv_app/instalador/AnalizarVUS_instalador.exe
+          body: |
+            Instalador para Windows 10/11 (64 bits) del programa **Analizar VUS**: detección y clasificación automática de vocalizaciones ultrasónicas de 50 kHz de ratas.
+
+            1. Descargue **AnalizarVUS_instalador.exe** (abajo, en *Assets*).
+            2. Haga doble clic. Si Windows muestra "Windows protegió su PC": **Más información** → **Ejecutar de todas formas**.
+            3. Escoja **Instalar solo para mí** y siga los pasos.
+
+            Instrucciones completas: https://github.com/${{ github.repository }}/blob/master/usv_app/README.md#instalación
+
+            Compilado del commit ${{ github.sha }}.
