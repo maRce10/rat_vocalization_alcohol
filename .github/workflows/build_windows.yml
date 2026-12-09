@@ -1,0 +1,47 @@
+# Builds the "Analizar VUS" Windows installer (PyInstaller + Inno Setup) on a GitHub Windows runner.
+# Result: artifact "AnalizarVUS_instalador" (AnalizarVUS_instalador.exe) on the run page (Actions tab).
+name: build-windows-installer
+on:
+  workflow_dispatch:
+  push:
+    branches: [windows-build]
+    paths: ["usv_app/**", "usvtools/inst/python/**", "usvtools/dist/modelos_usv/**", ".github/workflows/build_windows.yml"]
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: usv_app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install numpy scipy pandas soundfile pyinstaller
+      - name: Models folder (usv_app/modelos is a symlink in the repo)
+        shell: pwsh
+        run: |
+          if (Test-Path modelos) { Remove-Item modelos -Force -Recurse }
+          Copy-Item ..\usvtools\dist\modelos_usv -Destination modelos -Recurse
+          Get-ChildItem modelos | Select-Object Name, Length
+      - name: Build program (PyInstaller)
+        run: pyinstaller usv_gui.spec --noconfirm --clean
+      - name: Smoke test (engine imports and models load)
+        shell: pwsh
+        run: |
+          Test-Path dist\AnalizarVUS\AnalizarVUS.exe
+          Get-ChildItem dist\AnalizarVUS\_internal\modelos | Select-Object Name, Length
+      - name: Build installer (Inno Setup)
+        shell: pwsh
+        run: |
+          choco install innosetup -y --no-progress
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" setup.iss
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AnalizarVUS_instalador
+          path: usv_app/instalador/AnalizarVUS_instalador.exe
+          retention-days: 30

@@ -1,0 +1,144 @@
+# Analizar VUS
+
+Programa de escritorio para Windows que **detecta y clasifica vocalizaciones ultrasónicas (VUS) de 50 kHz de ratas** en grabaciones de audio. Fue desarrollado en el proyecto C3188 del Centro de Investigación en Neurociencias de la Universidad de Costa Rica.
+
+![interfaz](captura_interfaz.png)
+
+## Contenido
+
+- [Instalación](#instalación)
+- [Formato de las grabaciones](#formato-de-las-grabaciones)
+- [Cómo usarlo](#cómo-usarlo)
+- [Resultados](#resultados)
+- [Desempeño](#desempeño)
+- [Modelos](#modelos)
+- [Uso desde R](#uso-desde-r)
+- [Cómo se genera el instalador](#cómo-se-genera-el-instalador)
+
+## Instalación
+
+1. Descargue `AnalizarVUS_instalador.exe`. Lo genera automáticamente GitHub Actions: en la pestaña **Actions** del repositorio, abra la última ejecución exitosa de *build-windows-installer* y descargue el artefacto **AnalizarVUS_instalador** al final de la página. Hay que iniciar sesión en GitHub, y el artefacto se baja como un `.zip` que contiene el `.exe`.
+2. Haga doble clic en el instalador y siga los pasos. No necesita permisos de administrador si escoge "instalar solo para mí".
+3. Abra **Analizar VUS** desde el menú Inicio o desde el acceso directo del escritorio.
+
+El programa funciona sin internet y no requiere tener Python ni R instalados. Usa la tarjeta gráfica solo si la versión de PyTorch incluida la reconoce; si no, usa el procesador, lo que es más lento pero da los mismos resultados.
+
+Requisitos: Windows 10 u 11 de 64 bits, unos 2 GB de espacio libre y 8 GB de RAM o más (las grabaciones largas se cargan completas en memoria).
+
+## Formato de las grabaciones
+
+Los modelos se entrenaron con espectrogramas de grabaciones a **250 kHz**: ventanas de 1.024 ms, de 15 a 120 kHz. Las vocalizaciones de 50 kHz ocupan entre 30 y 115 kHz.
+
+| | Requisito |
+|---|---|
+| **Formato del archivo** | WAV, FLAC o AIFF (`.wav`, `.flac`, `.aif`, `.aiff`; también `.w64`, `.rf64`), en mayúsculas o minúsculas |
+| **Frecuencia de muestreo** | **250 kHz** (ideal). Otras frecuencias de 150 kHz o más se pueden analizar con el ajuste automático (ver abajo) |
+| **Canales** | Cualquier número. En grabaciones de varios canales se usa el canal escogido (1 por defecto) o el promedio de todos |
+| **Profundidad** | Cualquiera (16 o 24 bits, enteros o punto flotante) |
+| **Duración** | Cualquiera. Se puede analizar solo los primeros minutos |
+
+### Ajuste automático del formato
+
+En la sección **1. Grabaciones** hay tres controles:
+
+- **"Ajustar automáticamente las grabaciones que no estén a 250 kHz"** (activado por defecto). Las grabaciones de 150 kHz o más se **remuestrean a 250 kHz** antes del análisis, con remuestreo polifásico. Si se desactiva, esas grabaciones no se analizan y aparecen en `errors.csv`. Las de menos de 150 kHz nunca se analizan.
+- **"Canal a usar en grabaciones de varios canales"**: 1, 2, 3, 4 o el promedio de los canales. Las grabaciones de un solo canal se leen siempre tal cual.
+- **"Revisar formato"** muestra, sin analizar nada, la frecuencia de muestreo, los canales y la duración de cada grabación, y qué se hará con ella: lista, se remuestreará, o tiene un problema.
+
+Cada grabación que necesitó algún ajuste queda anotada en `ajustes_de_formato.csv` en la carpeta de resultados.
+
+**Limitación importante:** remuestrear no recupera información que la grabación no tiene. Una grabación a una frecuencia *f* solo contiene sonidos de hasta *f*/2. Por eso:
+
+- de **230 kHz en adelante** se conserva toda la banda que usan los modelos;
+- **entre 150 y 230 kHz** falta la parte alta de la banda (por ejemplo, por encima de 96 kHz en grabaciones a 192 kHz), y se pueden perder o clasificar mal las llamadas más agudas. Hay que interpretar esos resultados con cautela y, de ser posible, grabar a 250 kHz.
+
+Prueba con una grabación de C3188 de 3 minutos, analizada tal cual a 250 kHz y convertida a 192 kHz y estéreo:
+
+| Análisis | 250 kHz original | 192 kHz remuestreada |
+|---|---|---|
+| Solo detectar (VUS) | 57 | 49 (−14 %) |
+| Detectar y clasificar (VUS) | 59 | 61; 57 coinciden con las del original, y el 93 % de ellas tiene el mismo subtipo |
+
+### Convertir grabaciones
+
+El botón **"Convertir a 250 kHz (FLAC)..."** guarda copias de las grabaciones escogidas a 250 kHz, en un canal y en FLAC de 16 bits, en otra carpeta, junto con `conversion.csv` (el formato original de cada archivo). Sirve, por ejemplo, para revisar en Raven las grabaciones tal como las ven los modelos. Los archivos originales no se modifican.
+
+## Cómo usarlo
+
+1. **Grabaciones:** use "Agregar archivos..." o "Agregar carpeta..." (opcionalmente con subcarpetas) y revise las opciones de formato.
+2. **Carpeta de resultados:** escoja dónde guardar los resultados.
+3. **Opciones:**
+   - *Detectar y clasificar en subtipos*, o *Solo detectar*. "Solo detectar" cuenta las VUS sin subtipos con el detector liviano y es mucho más rápido.
+   - *Modelo de clasificación*: **Preciso** (4 modelos promediados; recomendado) o **Rápido** (1 modelo, unas 4 veces más rápido).
+   - *Resultados*: solo las tablas de anotaciones, o también el resumen por grabación.
+   - *Analizar solo los primeros ... minutos* (0 = toda la grabación).
+4. Presione **Analizar**. "Cancelar" detiene el análisis al terminar la grabación en curso; las grabaciones ya analizadas quedan guardadas.
+
+Tiempos aproximados en una computadora sin tarjeta gráfica, para una grabación de 15 min: Preciso unos 10 min, Rápido unos 2.5 min, Solo detectar alrededor de 1 min.
+
+## Resultados
+
+| Archivo | Contenido |
+|---|---|
+| `<grabación>.Table.1.selections.txt` | Tabla de selección de Raven: una fila por VUS, con inicio, fin y, si se clasificó, subtipo, secuencia de sub-unidades y confianza |
+| `all_calls.csv` | Todas las VUS de todas las grabaciones |
+| `subtype_counts.csv` | VUS de cada subtipo por grabación, total, minutos analizados y VUS por minuto (opción resumen) |
+| `subtype_proportions.csv` | Proporción de cada subtipo por grabación (opción resumen) |
+| `call_counts.csv` | VUS, minutos y VUS por minuto por grabación ("Solo detectar" con resumen) |
+| `ajustes_de_formato.csv` | Grabaciones remuestreadas o de las que se usó un canal (si las hay) |
+| `errors.csv` | Grabaciones que no se pudieron analizar y por qué (si las hay) |
+
+Las cuentas son de **llamadas completas**: las sub-unidades a menos de 5 ms entre sí forman una sola llamada.
+
+Subtipos: `flat`, `trill`, `complex` y los compuestos `complex-flat`, `complex-trills`, `step-flat`, `step-flat trills` y `step-trills trills`.
+
+## Desempeño
+
+Evaluado en 18 grabaciones de prueba independientes de C3188, que no se usaron para entrenar:
+
+- Detecta el 94 % de las vocalizaciones, y el 91 % de las detecciones son vocalizaciones reales.
+- Subtipo correcto en el 85 % de los casos (flat 81 %, trill 85 %, subtipos compuestos 29–77 %). Los subtipos compuestos poco frecuentes deben interpretarse con cautela.
+- Las proporciones de subtipos por grabación coinciden en un 96 % (mediana) con la clasificación manual.
+
+**Solo detectar** (detector liviano, una llamada se cuenta como acierto si se solapa al menos 50 % con la anotada):
+
+| Grabaciones de prueba | Detecta | Detecciones reales | F1 |
+|---|---|---|---|
+| C3188 (con burucha, 18 grabaciones) | 91 % | 93 % | 0.92 |
+| Proyecto anterior, con burucha (11 grabaciones) | 90 % | 85 % | 0.87 |
+| Proyecto anterior, sin burucha (campo abierto, 4 grabaciones) | 85 % | 71 % | 0.77 |
+
+## Modelos
+
+Los modelos están en `usvtools/dist/modelos_usv/` y se incluyen dentro del instalador:
+
+| Archivos | Modelo |
+|---|---|
+| `full{0-3}_det.pt`, `full{0-3}_sub.pt`, `full{0-3}_call.pt` | Ensamble de 4 juegos: detector de sub-unidades (CNN + GRU), CNN de sub-unidades y CNN de la llamada completa |
+| `detector_liviano_1.pt`, `detector_liviano_2.pt`, `detector_liviano.json` | Detector liviano de llamadas completas (filtro 30–115 kHz) y sus umbrales, para "Solo detectar". Es un solo modelo para grabaciones **con y sin burucha**: se entrenó con el set curado (C3188 y grabaciones del proyecto anterior en jaula con burucha y en campo abierto sin burucha) |
+| `usvtools/inst/python/rule_lookup.json` | Reglas de secuencia de sub-unidades → subtipo |
+
+Los datos de entrenamiento curados (grabaciones de C3188 y del proyecto anterior, con y sin burucha) y todas las versiones de los modelos se documentan en el proyecto `rat_usv_training_data`.
+
+## Uso desde R
+
+El mismo motor está disponible en el paquete de R **usvtools** (carpeta `usvtools/`):
+
+```r
+usvtools::usv_detect("carpeta/con/grabaciones", "carpeta/resultados", summary = TRUE,
+                     resample = TRUE, channel = 1)           # channel = "mean" para promediar canales
+usvtools::usv_convert("carpeta/con/grabaciones", "carpeta/convertidas")   # copias a 250 kHz FLAC mono
+usvtools::usv_app()                                          # interfaz en el navegador
+```
+
+## Cómo se genera el instalador
+
+- **Automático (GitHub Actions):** el flujo `.github/workflows/build_windows.yml` corre en una máquina Windows de GitHub cada vez que cambian `usv_app/`, el motor (`usvtools/inst/python/`) o los modelos en la rama `windows-build`. También se puede lanzar a mano desde la pestaña Actions ("Run workflow"). El flujo:
+  1. instala Python 3.11 y PyTorch para CPU;
+  2. copia los modelos a `usv_app/modelos`;
+  3. empaqueta el programa con PyInstaller (`usv_gui.spec`);
+  4. arma el instalador con Inno Setup (`setup.iss`);
+  5. publica `AnalizarVUS_instalador.exe` como artefacto durante 30 días.
+- **Manual (en una computadora con Windows):** ejecute `build_windows.bat` en esta carpeta. Necesita Python 3.11 y, para el instalador, Inno Setup 6. Antes copie la carpeta `usvtools/dist/modelos_usv` como `usv_app/modelos`.
+
+Archivos de esta carpeta: `usv_gui.py` (interfaz, tkinter), `usv_gui.spec` (PyInstaller), `setup.iss` (Inno Setup), `build_windows.bat` (compilación manual). El motor de análisis es `usvtools/inst/python/usvdetect.py`.

@@ -1,0 +1,399 @@
+"""usvdetect: automatic detection and subtype classification of rat 50-kHz ultrasonic vocalizations (USVs).
+
+Self-contained inference module (no training data needed) used by the R package usvtools.
+Pipeline (per recording, 250 kHz wav / flac):
+  1. frame detector (CNN + GRU on the 250 kHz spectrogram, 1.024-ms frames, 15-120 kHz) -> sub-units,
+     joined into calls (< 5 ms apart) and split at onset peaks
+  2. sub-unit CNN (ResNet18 with a time mask) averaged with the detector class probabilities -> flat / trill / complex
+  3. call CNN (ResNet18 on the whole call) fused with the sub-unit sequence rule (0.7 / 0.3) -> 8 subtypes
+Ensemble: all model sets in the model folder are applied and their probabilities averaged.
+"""
+import os, glob, json, time
+import numpy as np, pandas as pd, soundfile as sf, torch, torch.nn as nn, torchvision
+from scipy.signal import stft
+from scipy.ndimage import zoom, maximum_filter1d, median_filter
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+SR, NFFT, HOP = 250000, 512, 256
+HOP_S = HOP / SR
+_freqs = np.fft.rfftfreq(NFFT, 1 / SR)
+FSEL = (_freqs >= 15000) & (_freqs <= 120000)
+NF = int(FSEL.sum())
+GAP_FR = 0.005 / HOP_S
+THR_A, THR_O, FUSION_W = 0.6, 0.6, 0.7
+_rl = json.load(open(os.path.join(HERE, "rule_lookup.json")))
+CLASSES, LAB, LOOKUP = _rl["classes"], _rl["subtypes"], _rl["lookup"]
+LAB_ES = {"complex": "complex", "complex.flat": "complex-flat", "complex.trills": "complex-trills", "flat": "flat",
+          "step.flat": "step-flat", "step.flat.trills": "step-flat trills", "step.trills.trills": "step-trills trills", "trill": "trill"}
+
+
+def time_to_frame(t): return (np.asarray(t) * SR - NFFT / 2) / HOP
+def frame_to_time(k): return (np.asarray(k) * HOP + NFFT / 2) / SR
+
+
+def fallback(seq):
+    u = seq.split("-")
+    if len(u) == 1: return u[0]
+    if "complex" in u: return "complex.trills" if u.count("trill") >= u.count("flat") else "complex.flat"
+    if "flat" in u and "trill" in u: return "step.flat.trills"
+    return "step.flat" if u[0] == "flat" else "step.trills.trills"
+def rule(seq): return LOOKUP.get(seq, fallback(seq))
+
+
+# ---------------- models
+class Net(nn.Module):
+    def __init__(self):
+        super().__init__()
+        ch, layers, c_in = [16, 32, 64, 128], [], 1
+        for c in ch:
+            layers += [nn.Conv2d(c_in, c, 3, padding=1), nn.BatchNorm2d(c), nn.ReLU(),
+                       nn.Conv2d(c, c, 3, padding=1), nn.BatchNorm2d(c), nn.ReLU(), nn.MaxPool2d((2, 1))]
+            c_in = c
+        self.cnn = nn.Sequential(*layers)
+        nf = NF
+        for _ in ch: nf //= 2
+        self.proj = nn.Linear(ch[-1] * nf, 256)
+        self.gru = nn.GRU(256, 128, num_layers=2, batch_first=True, bidirectional=True, dropout=0.1)
+        self.head = nn.Linear(256, 6)
+    def forward(self, x):
+        h = self.cnn(x.unsqueeze(1)); B, C, Fp, T = h.shape
+        h = self.proj(h.permute(0, 3, 1, 2).reshape(B, T, C * Fp)); h, _ = self.gru(torch.relu(h))
+        return self.head(h).permute(0, 2, 1)
+
+
+def resnet(k):
+    net = torchvision.models.resnet18(weights=None); net.fc = nn.Linear(net.fc.in_features, k); return net
+
+
+def _load(net, path, dev):
+    sd = torch.load(path, map_location="cpu")
+    net.load_state_dict({k: v.float() if v.is_floating_point() else v for k, v in sd.items()})
+    return net.to(dev).eval()
+
+
+def find_model_sets(model_dir):
+    """model sets = files <name>_det.pt with matching <name>_sub.pt and <name>_call.pt"""
+    sets = []
+    for d in sorted(glob.glob(os.path.join(model_dir, "*_det.pt"))):
+        b = d[:-len("_det.pt")]
+        if os.path.exists(b + "_sub.pt") and os.path.exists(b + "_call.pt"): sets.append((d, b + "_sub.pt", b + "_call.pt"))
+    return sets
+
+
+class Detector:
+    def __init__(self, model_dir, n_models=None, device="auto", threads=None):
+        if device == "auto": device = "cuda" if torch.cuda.is_available() else "cpu"
+        self.dev = device
+        if threads: torch.set_num_threads(int(threads))
+        sets = find_model_sets(model_dir)
+        if not sets: raise FileNotFoundError(f"no model sets (*_det.pt, *_sub.pt, *_call.pt) in {model_dir}")
+        if n_models: sets = sets[:int(n_models)]
+        self.dets = [_load(Net(), d, device) for d, _, _ in sets]
+        self.subs = [_load(resnet(3), s, device) for _, s, _ in sets]
+        self.calls = [_load(resnet(len(LAB)), c, device) for _, _, c in sets]
+        self.n_sets = len(sets)
+        bj = os.path.join(model_dir, "detector_band.json")   # band-pass of the frame detector input (if the detectors were trained with it)
+        lo, hi = json.load(open(bj))["band_khz"] if os.path.exists(bj) else (0, 1e9)
+        f = _freqs[FSEL][::-1] / 1000; self.out_rows = (f < lo) | (f > hi)
+
+    # ---- detector
+    def spectrogram(self, x):
+        """dB spectrogram minus the median of each frequency row in 60-s blocks, 0-40 dB -> uint8 (computed per block)"""
+        block = int(round(60 / HOP_S)); T = (len(x) - NFFT) // HOP + 1; out = np.zeros((NF, max(T, 0)), np.uint8)
+        win = torch.hann_window(NFFT, device=self.dev); fsel = torch.from_numpy(FSEL).to(self.dev)
+        for b in range(0, T, block):
+            nb = min(block, T - b); seg = torch.from_numpy(x[b * HOP:(b + nb - 1) * HOP + NFFT]).to(self.dev)
+            S = torch.stft(seg, NFFT, HOP, window=win, center=False, return_complex=True)[fsel]
+            db = 20 * torch.log10(S.abs() + 1e-10); db -= db.median(1, keepdim=True).values
+            out[:, b:b + nb] = (db.clamp(0, 40) * (255 / 40)).to(torch.uint8).flip(0).cpu().numpy()
+        return out
+
+    @torch.no_grad()
+    def frame_probs(self, s, chunk=32768, margin=1024):
+        T = s.shape[1]; out = np.zeros((6, T), np.float32)
+        for net in self.dets:
+            for a in range(0, T, chunk):
+                lo, hi = max(a - margin, 0), min(a + chunk + margin, T)
+                x = torch.from_numpy(s[:, lo:hi]).to(self.dev).float().unsqueeze(0) / 255
+                p = torch.sigmoid(net(x).float())[0].cpu().numpy()
+                out[:, a:min(a + chunk, T)] += p[:, a - lo:a - lo + min(chunk, T - a)]
+        return out / len(self.dets)
+
+    @staticmethod
+    def decode_units(p):
+        act = median_filter(p[0], 3) > THR_A
+        d = np.diff(np.r_[0, act.astype(np.int8), 0]); st, en = np.where(d == 1)[0], np.where(d == -1)[0]
+        keep = (en - st) >= 3; st, en = st[keep], en[keep]; calls = []
+        for a, b in zip(st, en):
+            if calls and a - calls[-1][1] < GAP_FR: calls[-1][1] = b
+            else: calls.append([a, b])
+        on = p[4]; peaks = (on > THR_O) & (on == maximum_filter1d(on, 7)); rows = []
+        for k, (a, b) in enumerate(calls):
+            bnd = [j for j in np.where(peaks[max(a - 2, 0):b - 2])[0] + max(a - 2, 0)]
+            bnd = sorted(set([a] + [j for j in bnd if j - a >= 4])); bnd = [j for i, j in enumerate(bnd) if i == 0 or j - bnd[i - 1] >= 4]
+            edges = bnd + [b]
+            for i in range(len(bnd)):
+                e0, e1 = edges[i], max(edges[i + 1], edges[i] + 1)
+                rows.append(dict(call=k, call_start=frame_to_time(a) - HOP_S / 2, call_end=frame_to_time(b - 1) + HOP_S / 2,
+                                 start=frame_to_time(e0) - HOP_S / 2, end=frame_to_time(e1 - 1) + HOP_S / 2,
+                                 **{f"det_p_{c}": p[1 + j, e0:e1].mean() for j, c in enumerate(CLASSES)}))
+        return pd.DataFrame(rows)
+
+    # ---- CNN windows (128-sample hop spectrogram around each sound)
+    @staticmethod
+    def windows(x, starts, ends, min_win, nt, pad):
+        hop = 128; fq = np.fft.rfftfreq(NFFT, 1 / SR); fs_ = (fq >= 15000) & (fq <= 120000); nf = int(fs_.sum())
+        imgs = np.zeros((len(starts), nf, nt), np.float16); tb = np.zeros((len(starts), 2), np.float32)
+        for i, (s, e) in enumerate(zip(starts, ends)):
+            win = max(min_win, e - s + pad); c = (s + e) / 2
+            a, b = int((c - win / 2) * SR), int((c + win / 2) * SR)
+            seg = np.zeros(b - a, np.float32); lo, hi = max(a, 0), min(b, len(x)); seg[lo - a:hi - a] = x[lo:hi]
+            _, _, S = stft(seg, fs=SR, nperseg=NFFT, noverlap=NFFT - hop, boundary=None, padded=False)
+            db = 20 * np.log10(np.abs(S[fs_]) + 1e-10); db -= np.median(db, axis=1, keepdims=True); db = np.clip(db, 0, 40) / 40
+            db = zoom(db, (1, nt / db.shape[1]), order=1)[:, :nt]
+            if db.shape[1] < nt: db = np.pad(db, ((0, 0), (0, nt - db.shape[1])))
+            imgs[i] = db[::-1]; tb[i] = [(s - (c - win / 2)) / win, (e - (c - win / 2)) / win]
+        return imgs, tb
+
+    @torch.no_grad()
+    def cnn_probs(self, nets, X, T, bs=256):
+        out = 0
+        for net in nets:
+            o = []
+            for i in range(0, len(X), bs):
+                s = torch.from_numpy(X[i:i + bs]).to(self.dev).float(); n, _, nt = s.shape
+                cols = torch.arange(nt, device=self.dev).view(1, -1).float()
+                t0 = torch.from_numpy(T[i:i + bs, 0] * (nt - 1)).to(self.dev).view(-1, 1); t1 = torch.from_numpy(T[i:i + bs, 1] * (nt - 1)).to(self.dev).view(-1, 1)
+                m = ((cols >= t0.floor()) & (cols <= t1.ceil())).float().unsqueeze(1).expand(n, s.shape[1], nt)
+                o.append(torch.softmax(net((torch.stack([s, m, s], 1) - 0.3) / 0.3), 1).cpu().numpy())
+            out = out + np.concatenate(o)
+        return out / len(nets)
+
+    def process(self, path, max_seconds=None, fmt=None):
+        """returns (calls, subunits) data frames for one recording"""
+        x = _read(path, max_seconds, **(fmt or {})); sp = self.spectrogram(x); sp[self.out_rows] = 0
+        u = self.decode_units(self.frame_probs(sp))
+        if len(u) == 0: return None, None
+        Iu, Tu = self.windows(x, u.start.values, u.end.values, min_win=0.100, nt=196, pad=0.010)
+        pc = self.cnn_probs(self.subs, Iu, Tu)
+        pdt = u[[f"det_p_{c}" for c in CLASSES]].values; pa = (pdt / pdt.sum(1, keepdims=True) + pc) / 2
+        u["subunit_type"] = np.array(CLASSES)[pa.argmax(1)]
+        for j, c in enumerate(CLASSES): u[f"p_{c}"] = pa[:, j]
+        c = u.groupby("call").agg(start=("call_start", "first"), end=("call_end", "first"), n_subunits=("start", "size"),
+                                  sequence=("subunit_type", "-".join)).reset_index()
+        c["rule_subtype"] = c.sequence.map(rule)
+        Ik, Tk = self.windows(x, c.start.values, c.end.values, min_win=0.200, nt=256, pad=0.020)
+        pk = self.cnn_probs(self.calls, Ik, Tk)
+        R = np.stack([(c.rule_subtype == l).values for l in LAB], 1).astype(float)
+        pf = FUSION_W * pk + (1 - FUSION_W) * R
+        c["subtype"] = np.array(LAB)[pf.argmax(1)]; c["confidence"] = pf.max(1)
+        return c, u[["call", "start", "end", "subunit_type"] + [f"p_{k}" for k in CLASSES]]
+
+
+# ---------------- light detector of whole calls (detection only, no subtypes)
+class LightNet(nn.Module):
+    def __init__(self):
+        super().__init__()
+        def blk(i, o): return nn.Sequential(nn.Conv2d(i, o, 3, padding=1), nn.BatchNorm2d(o), nn.ReLU(), nn.Conv2d(o, o, 3, padding=1), nn.BatchNorm2d(o), nn.ReLU())
+        self.b1, self.b2, self.b3, self.b4 = blk(1, 8), blk(8, 16), blk(16, 32), blk(32, 64)
+        self.proj = nn.Linear(64 * (NF // 16), 128)
+        self.gru = nn.GRU(128, 64, num_layers=1, batch_first=True, bidirectional=True)
+        self.fine = nn.Sequential(nn.Conv1d(128 + 16, 64, 5, padding=2), nn.ReLU(), nn.Conv1d(64, 3, 5, padding=2))
+    def forward(self, x):
+        F_ = torch.nn.functional; T = x.shape[2]; h1 = self.b1(x.unsqueeze(1))
+        sk = torch.cat([h1.mean(2), h1.amax(2)], 1)
+        h = self.b2(F_.max_pool2d(h1, (2, 2))); h = self.b3(F_.max_pool2d(h, (2, 2)))
+        h = self.b4(F_.max_pool2d(h, (2, 1))); h = F_.max_pool2d(h, (2, 1))
+        B, C, Fp, Tq = h.shape
+        h = torch.relu(self.proj(h.permute(0, 3, 1, 2).reshape(B, Tq, C * Fp))); h, _ = self.gru(h)
+        h = F_.interpolate(h.permute(0, 2, 1), size=T, mode="linear", align_corners=False)
+        return self.fine(torch.cat([h, sk], 1))
+
+
+class CallDetector(Detector):
+    """detection only: light detector of whole calls (file detector_liviano.pt + detector_liviano.json in the model folder)"""
+    def __init__(self, model_dir, device="auto", threads=None):
+        if device == "auto": device = "cuda" if torch.cuda.is_available() else "cpu"
+        self.dev = device
+        if threads: torch.set_num_threads(int(threads))
+        mps = sorted(glob.glob(os.path.join(model_dir, "detector_liviano*.pt")))
+        if not mps: raise FileNotFoundError(f"no está el detector liviano (detector_liviano*.pt) en {model_dir}")
+        self.nets = [_load(LightNet(), mp, device) for mp in mps]; self.n_sets = len(self.nets)
+        th = json.load(open(os.path.join(model_dir, "detector_liviano.json")))
+        self.thr_a, self.thr_o, self.conf = th["thr_activity"], th["thr_onset"], th.get("conf", 0)
+        lo, hi = th.get("band_khz", [15, 120]); f = _freqs[FSEL][::-1] / 1000    # spectrogram rows, high frequencies on top
+        self.out_rows = (f < lo) | (f > hi)
+
+    @torch.no_grad()
+    def call_probs(self, s, chunk=32768, margin=1024):
+        T = s.shape[1]; out = np.zeros((3, T), np.float32)
+        for a in range(0, T, chunk):
+            lo, hi = max(a - margin, 0), min(a + chunk + margin, T)
+            x = torch.from_numpy(s[:, lo:hi]).to(self.dev).float().unsqueeze(0) / 255
+            for net in self.nets:
+                p = torch.sigmoid(net(x))[0].cpu().numpy(); out[:, a:min(a + chunk, T)] += p[:, a - lo:a - lo + min(chunk, T - a)]
+        return out / len(self.nets)
+
+    def decode_calls(self, p):
+        act = median_filter(p[0], 3) > self.thr_a
+        d = np.diff(np.r_[0, act.astype(np.int8), 0]); st, en = np.where(d == 1)[0], np.where(d == -1)[0]
+        keep = (en - st) >= 3; st, en = st[keep], en[keep]; segs = []
+        for a, b in zip(st, en):
+            if segs and a - segs[-1][1] < GAP_FR: segs[-1][1] = b
+            else: segs.append([a, b])
+        on = p[1]; pk = np.where((on > self.thr_o) & (on == maximum_filter1d(on, 9)))[0]; out = []
+        for a, b in segs:
+            edges = [a] + [k for k in pk if a + 8 <= k <= b - 8] + [b]
+            for i in range(len(edges) - 1): out.append((frame_to_time(edges[i]) - HOP_S / 2, frame_to_time(edges[i + 1] - 1) + HOP_S / 2))
+        c = pd.DataFrame(out, columns=["start", "end"])
+        if len(c) and self.conf > 0:                      # confidence filter: mean activity probability of each detection
+            a = np.clip(np.round(time_to_frame(c.start)).astype(int), 0, p.shape[1] - 1); b = np.clip(np.round(time_to_frame(c.end)).astype(int), a + 1, p.shape[1])
+            c = c[np.array([p[0, i:j].mean() for i, j in zip(a, b)]) >= self.conf].reset_index(drop=True)
+        return c
+
+    def process(self, path, max_seconds=None, fmt=None):
+        x = _read(path, max_seconds, **(fmt or {})); s = self.spectrogram(x); s[self.out_rows] = 0      # band-pass (30-115 kHz)
+        c = self.decode_calls(self.call_probs(s))
+        return (c if len(c) else None), None
+
+
+AUDIO_EXT = (".wav", ".flac", ".aif", ".aiff", ".w64", ".rf64")
+MIN_SR = 150000          # lowest sampling rate accepted for resampling (Nyquist 75 kHz)
+FULL_BAND_SR = 230000    # below this, part of the 30-115 kHz band used by the models is missing
+
+
+def _resample(x, sr):
+    """polyphase resampling to 250 kHz in 60-s blocks (exact block boundaries, low memory)"""
+    from fractions import Fraction
+    from scipy.signal import resample_poly
+    fr = Fraction(SR, int(sr)).limit_denominator(10000); up, down = fr.numerator, fr.denominator
+    blk = down * max(1, int(60 * sr) // down); pad = down * int(np.ceil(256 / down)); out = []  # block and pad multiples of down -> exact sample alignment
+    for a in range(0, len(x), blk):
+        b = min(a + blk, len(x)); a0, b0 = max(0, a - pad), min(len(x), b + pad)
+        y = resample_poly(x[a0:b0], up, down)
+        i0 = (a - a0) * up // down; out.append(y[i0:i0 + int(np.ceil((b - a) * up / down))])
+    return np.concatenate(out).astype(np.float32)
+
+
+def audio_format(path):
+    """sampling rate, channels, duration and format of a recording (and whether it can be analyzed as is)"""
+    i = sf.info(path)
+    return {"archivo": os.path.basename(path), "frecuencia_Hz": i.samplerate, "canales": i.channels, "duracion_s": round(i.duration, 3),
+            "formato": f"{i.format} {i.subtype}", "listo_para_analizar": i.samplerate == SR}
+
+
+def _read(path, max_seconds=None, resample=False, channel=1):
+    """read a recording as a mono float32 signal at 250 kHz.
+    channel: 1-based channel to use, or "mean" (average of all channels); ignored for mono files.
+    resample: if True, recordings at other sampling rates (>= 150 kHz) are resampled to 250 kHz; if False they are rejected."""
+    info = sf.info(path)
+    if info.samplerate != SR:
+        if not resample: raise ValueError(f"{os.path.basename(path)}: {info.samplerate} Hz (se requiere 250000 Hz; active el ajuste automático de formato)")
+        if info.samplerate < MIN_SR: raise ValueError(f"{os.path.basename(path)}: {info.samplerate} Hz es muy baja (mínimo {MIN_SR} Hz para remuestrear)")
+    frames = int(max_seconds * info.samplerate) if max_seconds else -1
+    x, _ = sf.read(path, dtype="float32", frames=frames, always_2d=True)
+    if x.shape[1] == 1: x = x[:, 0]                       # mono: the channel option does not apply
+    elif channel == "mean": x = x.mean(1)
+    else:
+        ch = int(channel)
+        if ch < 1 or ch > x.shape[1]: raise ValueError(f"{os.path.basename(path)}: tiene {x.shape[1]} canal(es); no existe el canal {ch}")
+        x = x[:, ch - 1]
+    x = np.ascontiguousarray(x)
+    return _resample(x, info.samplerate) if info.samplerate != SR else x
+
+
+def format_note(path, resample=False, channel=1):
+    """one row describing how a recording was read (for ajustes_de_formato.csv)"""
+    d = audio_format(path); notes = []
+    if d["frecuencia_Hz"] != SR and resample:
+        notes.append(f"remuestreada de {d['frecuencia_Hz']} a {SR} Hz")
+        if d["frecuencia_Hz"] < FULL_BAND_SR: notes.append(f"sin información por encima de {d['frecuencia_Hz'] // 2000} kHz: pueden perderse llamadas muy agudas")
+    if d["canales"] > 1: notes.append("promedio de los canales" if channel == "mean" else f"canal {channel} de {d['canales']}")
+    d["ajuste"] = "; ".join(notes) if notes else "ninguno"
+    return d
+
+
+def convert(files, out_dir, channel=1, progress=None):
+    """write copies of the recordings as 250 kHz, mono, 16-bit FLAC (for checking them in Raven or other programs).
+    Returns a table with the original format of each file and the result."""
+    os.makedirs(out_dir, exist_ok=True); rows = []
+    for i, f in enumerate(files):
+        name = os.path.basename(f)
+        if progress: progress(i, len(files), f"Convirtiendo {name} ({i + 1} de {len(files)})")
+        d = format_note(f, True, channel)
+        try:
+            x = _read(f, None, True, channel); dst = os.path.join(out_dir, os.path.splitext(name)[0] + ".flac")
+            if os.path.abspath(dst) == os.path.abspath(f): raise ValueError("el archivo convertido reemplazaría al original; escoja otra carpeta")
+            sf.write(dst, np.clip(x, -1, 1), SR, subtype="PCM_16"); d["convertido"] = dst
+        except Exception as e:
+            d["convertido"] = ""; d["ajuste"] = f"ERROR: {e}"
+        rows.append(d)
+    t = pd.DataFrame(rows); t.to_csv(os.path.join(out_dir, "conversion.csv"), index=False)
+    if progress: progress(len(files), len(files), "Listo")
+    return t
+
+
+def raven_table(c, classify=True):
+    d = {"Selection": np.arange(1, len(c) + 1), "View": "Spectrogram 1", "Channel": 1,
+         "Begin Time (s)": c.start.round(5).values, "End Time (s)": c.end.round(5).values,
+         "Low Freq (Hz)": 20000, "High Freq (Hz)": 110000}
+    if classify: d.update({"subtype": c.subtype.map(LAB_ES).values, "sequence": c.sequence.values, "confidence": c.confidence.round(3).values})
+    return pd.DataFrame(d)
+
+
+def run(files, out_dir, model_dir, summary=True, combined=True, classify=True, n_models=None, device="auto", threads=None,
+        max_seconds=None, progress=None, resample=False, channel=1):
+    """Analyze a list of recordings. Writes one Raven selection table per recording (<name>.Table.1.selections.txt,
+    one row per USV call) and all_calls.csv (all recordings). If summary: with classify, subtype_counts.csv and
+    subtype_proportions.csv (calls of each subtype per recording, total, minutes analyzed, calls per minute);
+    without classify (detection only, light detector), call_counts.csv (calls, minutes analyzed, calls per minute).
+    resample / channel: how recordings that are not 250-kHz mono are read (see _read); every recording that needed an
+    adjustment is listed in ajustes_de_formato.csv.
+    progress(i, n, message) is called before / after each recording. Returns a dict with the output paths."""
+    os.makedirs(out_dir, exist_ok=True); files = list(files)
+    if progress: progress(0, len(files), "Cargando modelos...")
+    det = Detector(model_dir, n_models, device, threads) if classify else CallDetector(model_dir, device, threads)
+    rows, errors, nmap, mins, adj = [], [], {}, {}, []
+    fmt = {"resample": resample, "channel": channel}
+    cols = ["start", "end", "n_subunits", "sequence", "subtype", "confidence"] if classify else ["start", "end"]
+    for i, f in enumerate(files):
+        name = os.path.basename(f); t0 = time.time()
+        if progress: progress(i, len(files), f"Analizando {name} ({i + 1} de {len(files)})")
+        try:
+            c, _ = det.process(f, max_seconds, fmt)
+            note = format_note(f, resample, channel)
+            if note["ajuste"] != "ninguno": adj.append(note)
+            dur = sf.info(f).duration; mins[name] = min(dur, max_seconds) / 60 if max_seconds else dur / 60
+        except Exception as e:
+            errors.append({"archivo": name, "error": str(e)}); continue
+        if c is None: c = pd.DataFrame(columns=cols)
+        c = c.copy(); c["duration_ms"] = ((c.end - c.start) * 1000).astype(float)
+        base = os.path.splitext(name)[0]
+        raven_table(c, classify).to_csv(os.path.join(out_dir, base + ".Table.1.selections.txt"), sep="\t", index=False)
+        rows.append(c.assign(archivo=name, ruta=f)); nmap[name] = len(c)
+        if progress: progress(i + 1, len(files), f"{name}: {len(c)} VUS ({time.time() - t0:.0f} s)")
+    out = {"n_files": len(files), "n_ok": len(nmap), "errors": errors, "device": det.dev, "n_model_sets": det.n_sets, "classify": classify}
+    allc = pd.concat(rows, ignore_index=True) if rows else pd.DataFrame(columns=["archivo", "subtype"] + cols)
+    if combined and len(allc):
+        a = allc[["archivo"] + cols + ["duration_ms", "ruta"]].copy()
+        if classify: a["subtype"] = a.subtype.map(LAB_ES)
+        a.round(5).to_csv(os.path.join(out_dir, "all_calls.csv"), index=False); out["all_calls"] = os.path.join(out_dir, "all_calls.csv")
+    if summary:
+        names = [os.path.basename(f) for f in files if os.path.basename(f) in nmap]
+        m = pd.Series(mins, dtype=float).reindex(names).round(3)
+        if classify:
+            cnt = pd.crosstab(allc.archivo, allc.subtype).reindex(index=names, columns=LAB, fill_value=0) if len(allc) else \
+                pd.DataFrame(0, index=names, columns=LAB)
+            cnt.columns = [LAB_ES[l] for l in LAB]; cnt.index.name = "archivo"; tot = cnt.sum(1)
+            cnt.assign(total=tot, minutos=m, VUS_por_minuto=(tot / m).round(2)).to_csv(os.path.join(out_dir, "subtype_counts.csv"))
+            cnt.div(tot.replace(0, np.nan), axis=0).round(4).assign(total=tot).to_csv(os.path.join(out_dir, "subtype_proportions.csv"))
+            out["counts"] = os.path.join(out_dir, "subtype_counts.csv"); out["proportions"] = os.path.join(out_dir, "subtype_proportions.csv")
+        else:
+            n = pd.Series(nmap, dtype=float).reindex(names)
+            pd.DataFrame({"VUS": n.astype("Int64"), "minutos": m, "VUS_por_minuto": (n / m).round(2)}).rename_axis("archivo").to_csv(os.path.join(out_dir, "call_counts.csv"))
+            out["counts"] = os.path.join(out_dir, "call_counts.csv")
+    if errors: pd.DataFrame(errors).to_csv(os.path.join(out_dir, "errors.csv"), index=False)
+    if adj: pd.DataFrame(adj).to_csv(os.path.join(out_dir, "ajustes_de_formato.csv"), index=False); out["format_adjustments"] = os.path.join(out_dir, "ajustes_de_formato.csv")
+    out["n_adjusted"] = len(adj)
+    if progress: progress(len(files), len(files), "Listo")
+    return out
