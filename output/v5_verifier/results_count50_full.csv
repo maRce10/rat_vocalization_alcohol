@@ -1,0 +1,21 @@
+model,set,threshold,f1,kept,recall,precision,onset_err_ms,offset_err_ms,count_ccc,low_rec_true,low_rec_detected
+installed confidence filter,OOF (training recordings),0.55,0.87,24687.0,,,,,,,
+no filter,OOF (training recordings),0.0,0.8541,25791.0,,,,,,,
+random_forest,OOF (training recordings),0.45,0.8861,22387.0,,,,,,,
+gradient_boosting,OOF (training recordings),0.425,0.8897,22359.0,,,,,,,
+logistic,OOF (training recordings),0.425,0.8842,22673.0,,,,,,,
+no filter,C3188 test,,0.906,,0.9456,0.8695,1.1843,1.6071,0.9966,45.0,90.0
+installed confidence filter,C3188 test,0.55,0.921,,0.9334,0.909,1.193,1.6007,0.9995,45.0,69.0
+random_forest,C3188 test,0.45,0.9178,,0.8898,0.9476,1.2021,1.5869,0.9972,45.0,39.0
+gradient_boosting,C3188 test,0.425,0.9227,,0.9076,0.9384,1.2016,1.5868,0.999,45.0,45.0
+logistic,C3188 test,0.425,0.9179,,0.9006,0.9359,1.2016,1.5783,0.9986,45.0,49.0
+no filter,no-bedding test,,0.7566,,0.9022,0.6514,1.564,2.535,0.8786,15.0,21.0
+installed confidence filter,no-bedding test,0.55,0.7834,,0.8979,0.6948,1.564,2.534,0.9178,15.0,20.0
+random_forest,no-bedding test,0.45,0.8357,,0.8636,0.8095,1.552,2.59,0.9858,15.0,12.0
+gradient_boosting,no-bedding test,0.425,0.8294,,0.8276,0.8312,1.568,2.66,0.9915,15.0,11.0
+logistic,no-bedding test,0.425,0.8312,,0.8551,0.8086,1.544,2.556,0.9852,15.0,9.0
+no filter,bedding test,,0.8738,,0.9485,0.8101,1.126,1.2653,0.9835,20.0,44.0
+installed confidence filter,bedding test,0.55,0.903,,0.9323,0.8754,1.1194,1.249,0.9957,20.0,32.0
+random_forest,bedding test,0.45,0.9056,,0.8969,0.9144,1.1064,1.2114,0.9962,20.0,17.0
+gradient_boosting,bedding test,0.425,0.9025,,0.8969,0.9082,1.109,1.2251,0.9965,20.0,17.0
+logistic,bedding test,0.425,0.9,,0.8931,0.907,1.1064,1.2235,0.9956,20.0,18.0

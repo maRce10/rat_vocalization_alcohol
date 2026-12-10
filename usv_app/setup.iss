@@ -1,7 +1,7 @@
 ; Instalador de "Analizar VUS" (Inno Setup 6: https://jrsoftware.org/isinfo.php)
 [Setup]
 AppName=Analizar VUS
-AppVersion=0.4.0
+AppVersion=0.5.0
 AppPublisher=Centro de Investigacion en Neurociencias, Universidad de Costa Rica
 DefaultDirName={autopf}\AnalizarVUS
 DefaultGroupName=Analizar VUS

@@ -257,7 +257,7 @@ CALL_BAND_HZ = {"50": (20000, 110000), "22": (15000, 35000)}       # Low / High 
 class CallDetector(Detector):
     """detection only: light detector of whole calls (files <prefix>*.pt + <prefix>.json in the model folder;
     prefix detector_liviano for 50-kHz calls, contador_22khz for 22-kHz calls)"""
-    def __init__(self, model_dir, device="auto", threads=None, call_type="50"):
+    def __init__(self, model_dir, device="auto", threads=None, call_type="50", bedding=None):
         if device == "auto": device = "cuda" if torch.cuda.is_available() else "cpu"
         self.dev = device
         if threads: torch.set_num_threads(int(threads))
@@ -270,6 +270,11 @@ class CallDetector(Detector):
         band = th.get("band_khz") or [0, 1e9]                 # null: whole spectrogram (15-120 kHz)
         f = _freqs[FSEL][::-1] / 1000                         # spectrogram rows, high frequencies on top
         self.out_rows = (f < band[0]) | (f > band[1])
+        self.rf_khz = f; lo, hi = CALL_BAND_HZ[str(call_type)]
+        self.inb = (f >= 25) if str(call_type) == "50" else ((f >= lo / 1000) & (f <= hi / 1000))
+        self.offb = ~self.inb if str(call_type) == "50" else (f > 40)
+        v = th.get("verifier")                                # false-positive filter (scripts/detection/v5_verifier.py)
+        self.verifier = v if (v and not (v.get("apply_when") == "no_bedding" and bedding)) else None
 
     @torch.no_grad()
     def call_probs(self, s, chunk=32768, margin=1024):
@@ -282,7 +287,39 @@ class CallDetector(Detector):
                 p = torch.sigmoid(net(x))[0].cpu().numpy(); out[:, a:min(a + chunk, T)] += p[:, a - lo:a - lo + min(chunk, T - a)]
         return out / len(self.nets)
 
-    def decode_calls(self, p):
+    VFEATS = ["dur_ms", "p_mean", "p_max", "p_min", "p_std", "on_max", "off_max", "amp_mean", "amp_max", "amp_std",
+              "pf_mean", "pf_std", "pf_range", "pf_slope", "pf_jump", "ctx_amp", "snr", "ctx_p", "entropy", "bw_khz",
+              "offband", "n_2s", "gap_prev", "gap_next"]
+
+    def call_features(self, p, S, c):
+        """measurements of each detection used by the false-positive filter (same as v5_verifier.py)"""
+        T = S.shape[1]; rows = []; rfb = self.rf_khz[self.inb]; Sb = S[self.inb]
+        a_ = np.clip(np.round(time_to_frame(c.start.values)).astype(int), 0, T - 1); b_ = np.clip(np.round(time_to_frame(c.end.values)).astype(int), a_ + 1, T)
+        st = c.start.values
+        for i, (a, b) in enumerate(zip(a_, b_)):
+            X = S[:, a:b].astype(np.float32); Xb = X[self.inb]; fm = Xb.max(0); pk = rfb[Xb.argmax(0)]; pr = p[0, a:b]
+            ctx = np.r_[np.arange(max(a - 150, 0), max(a - 20, 0)), np.arange(min(b + 20, T), min(b + 150, T))]
+            ctx_amp = np.median(Sb[:, ctx].max(0)) if len(ctx) else fm.mean()
+            ms = Xb.mean(1); q = ms - ms.min() + 1e-6; q /= q.sum()
+            rows.append([(b - a) * HOP_S * 1000, pr.mean(), pr.max(), pr.min(), pr.std(),
+                         p[1, max(a - 3, 0):a + 4].max(), p[2, max(b - 4, 0):b + 3].max(),
+                         fm.mean() / 255, fm.max() / 255, fm.std() / 255,
+                         pk.mean(), pk.std(), pk.max() - pk.min(), np.polyfit(np.arange(len(pk)), pk, 1)[0] if len(pk) > 1 else 0.0,
+                         np.median(np.abs(np.diff(pk))) if len(pk) > 1 else 0.0,
+                         ctx_amp / 255, (fm.mean() - ctx_amp) / 255, p[0, ctx].mean() if len(ctx) else 0.0,
+                         -(q * np.log(q)).sum() / np.log(len(q)), (ms > ms.max() - 15).sum() * np.abs(np.diff(rfb)).mean(),
+                         (X[self.offb].max(0).mean() - fm.mean()) / 255,
+                         ((st > st[i] - 2) & (st < st[i] + 2)).sum() - 1,
+                         min(st[i] - st[i - 1], 10) if i > 0 else 10.0, min(st[i + 1] - st[i], 10) if i < len(st) - 1 else 10.0])
+        return pd.DataFrame(rows, columns=self.VFEATS)
+
+    def verify(self, p, S, c):
+        """false-positive filter: logistic regression on the measurements of each detection; keeps p >= threshold"""
+        v = self.verifier; F = self.call_features(p, S, c)[v["features"]].values
+        z = ((F - np.array(v["mean"])) / np.array(v["scale"])) @ np.array(v["coef"]) + v["intercept"]
+        return c[1 / (1 + np.exp(-z)) >= v["threshold"]].reset_index(drop=True)
+
+    def decode_calls(self, p, S=None):
         act = median_filter(p[0], 3) > self.thr_a
         d = np.diff(np.r_[0, act.astype(np.int8), 0]); st, en = np.where(d == 1)[0], np.where(d == -1)[0]
         keep = (en - st) >= 3; st, en = st[keep], en[keep]; segs = []
@@ -294,14 +331,15 @@ class CallDetector(Detector):
             edges = [a] + [k for k in pk if a + 8 <= k <= b - 8] + [b]
             for i in range(len(edges) - 1): out.append((frame_to_time(edges[i]) - HOP_S / 2, frame_to_time(edges[i + 1] - 1) + HOP_S / 2))
         c = pd.DataFrame(out, columns=["start", "end"])
+        if len(c) and self.verifier is not None and S is not None: return self.verify(p, S, c)
         if len(c) and self.conf > 0:                      # confidence filter: mean activity probability of each detection
             a = np.clip(np.round(time_to_frame(c.start)).astype(int), 0, p.shape[1] - 1); b = np.clip(np.round(time_to_frame(c.end)).astype(int), a + 1, p.shape[1])
             c = c[np.array([p[0, i:j].mean() for i, j in zip(a, b)]) >= self.conf].reset_index(drop=True)
         return c
 
     def process(self, path, max_seconds=None, fmt=None):
-        x = _read(path, max_seconds, **(fmt or {})); s = self.spectrogram(x); s[self.out_rows] = 0      # band-pass (if the detector was trained with one)
-        c = self.decode_calls(self.call_probs(s))
+        x = _read(path, max_seconds, **(fmt or {})); s = self.spectrogram(x); s0 = s.copy() if (self.verifier is not None and self.out_rows.any()) else s; s[self.out_rows] = 0      # band-pass (if the detector was trained with one)
+        c = self.decode_calls(self.call_probs(s), s0)
         return (c if len(c) else None), None
 
 
@@ -504,7 +542,7 @@ def run(files, out_dir, model_dir, summary=True, combined=True, classify=True, n
         nm = os.path.basename(o); k = seen.get(nm.lower(), 0) + 1; seen[nm.lower()] = k
         onames.append(nm if k == 1 else f"{os.path.splitext(nm)[0]}_{k}{os.path.splitext(nm)[1]}")
     if progress: progress(0, len(files), "Cargando modelos...")
-    det = Detector(model_dir, n_models, device, threads) if classify else CallDetector(model_dir, device, threads, call_type)
+    det = Detector(model_dir, n_models, device, threads) if classify else CallDetector(model_dir, device, threads, call_type, bedding)
     rows, errors, nmap, mins, adj = [], [], {}, {}, []
     fmt = {"resample": resample, "channel": channel}
     cols = ["start", "end", "n_subunits", "sequence", "subtype", "confidence"] if classify else ["start", "end"]

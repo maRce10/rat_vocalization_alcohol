@@ -12,7 +12,7 @@ import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
 
 APP_NAME = "Analizar VUS"
-VERSION = "0.4.0"
+VERSION = "0.5.0"
 if getattr(sys, "frozen", False):                       # PyInstaller
     BASE = getattr(sys, "_MEIPASS", os.path.dirname(sys.executable))
 else:
@@ -348,6 +348,12 @@ def selftest(report):
             for tab in ("prueba.Table.1.selections.txt", "prueba.22kHz.Table.1.selections.txt", "resumen_50_y_22kHz.csv", "ADVERTENCIA_22kHz.txt"):
                 if not os.path.exists(os.path.join(o, tab)): raise RuntimeError(f"{an}: no {tab}")
             out.append(f"{an}: ok, " + ", ".join(f"{s['call_type']} kHz {s['n_model_sets']} model set(s)" for s in r["stages"]))
+        det = usvdetect.CallDetector(MODEL_DIR, device="cpu")            # false-positive filter (recordings without bedding)
+        if det.verifier is None: raise RuntimeError("no false-positive filter in detector_liviano.json")
+        rg = np.random.default_rng(1); T = 5000; pr = rg.random((3, T)).astype("float32"); S = rg.integers(0, 255, (usvdetect.NF, T)).astype("uint8")
+        import pandas as pd
+        kept = det.verify(pr, S, pd.DataFrame({"start": [0.5, 1.0, 2.0], "end": [0.53, 1.05, 2.02]}))
+        out.append(f"false-positive filter: ok ({len(kept)} of 3 synthetic detections kept)")
         open(report, "w").write("OK\n" + "\n".join(out) + "\n"); return 0
     except Exception:
         open(report, "w").write("ERROR\n" + traceback.format_exc()); return 1

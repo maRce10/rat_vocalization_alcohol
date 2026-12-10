@@ -51,7 +51,10 @@ DESEMPEÑO (18 grabaciones independientes): detecta el 94% de las vocalizaciones
 son vocalizaciones reales; subtipo correcto en el 85% (flat 81%, trill 85%, subtipos compuestos 29-77%).
 Las proporciones de subtipos por grabación coinciden en un 96% con la clasificación manual (mediana).
 Contar VUS de 50 kHz (detector liviano, un solo modelo para grabaciones con y sin burucha): F1 0,92 en C3188,
-0,90 en grabaciones con burucha y 0,78 en grabaciones sin burucha (campo abierto) de otro proyecto.
+0,90 en grabaciones con burucha y 0,82 en grabaciones sin burucha (campo abierto) de otro proyecto. Si la casilla
+"Las grabaciones tienen burucha" no está marcada, el contador de 50 kHz aplica un filtro de falsos positivos
+(regresión logística con 24 medidas de cada detección, como el Random Forest de ohun): sin burucha el F1 pasa de
+0,78 a 0,82; con burucha no mejoraba y no se aplica.
 Contar VUS de 22 kHz: F1 0,85 en grabaciones sin burucha; desempeño pobre con burucha (F1 0,27). Marque "Las
 grabaciones tienen burucha" si corresponde: el programa muestra una precaución cuando el análisis incluye las de 22 kHz.
 Los subtipos compuestos poco frecuentes deben interpretarse con cautela.

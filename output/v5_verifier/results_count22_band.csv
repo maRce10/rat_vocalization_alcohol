@@ -1,0 +1,16 @@
+model,set,threshold,f1,kept,recall,precision,onset_err_ms,offset_err_ms,count_ccc,low_rec_true,low_rec_detected
+installed confidence filter,OOF (training recordings),0.8,0.4841,315.0,,,,,,,
+no filter,OOF (training recordings),0.0,0.2425,1015.0,,,,,,,
+random_forest,OOF (training recordings),0.2,0.5682,222.0,,,,,,,
+gradient_boosting,OOF (training recordings),0.125,0.5667,174.0,,,,,,,
+logistic,OOF (training recordings),0.225,0.5276,195.0,,,,,,,
+no filter,no-bedding test,,0.5828,,0.9565,0.419,2.348,8.2719,0.5264,3.0,50.0
+installed confidence filter,no-bedding test,0.8,0.8485,,0.913,0.7925,2.348,8.2719,0.9655,3.0,12.0
+random_forest,no-bedding test,0.2,0.8571,,0.913,0.8077,2.174,9.853,0.9724,3.0,11.0
+gradient_boosting,no-bedding test,0.125,0.8632,,0.8913,0.8367,2.228,9.084,0.9813,3.0,9.0
+logistic,no-bedding test,0.225,0.8431,,0.9348,0.7679,2.468,7.4599,0.9614,3.0,13.0
+no filter,bedding test,,0.1852,,0.7143,0.1064,2.3771,1.993,0.1183,14.0,94.0
+installed confidence filter,bedding test,0.8,0.2727,,0.2143,0.375,2.1728,4.565,0.2577,14.0,8.0
+random_forest,bedding test,0.2,0.2353,,0.1429,0.6667,2.7962,3.8089,0.1391,14.0,3.0
+gradient_boosting,bedding test,0.125,0.0,,0.0,0.0,,,-0.0522,14.0,3.0
+logistic,bedding test,0.225,0.0,,0.0,0.0,,,0.0,14.0,0.0

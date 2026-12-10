@@ -108,7 +108,7 @@ Prueba con una grabación de C3188 de 3 minutos, analizada tal cual a 250 kHz y 
      - **Contar VUS de 50 y de 22 kHz (rápido)**: corre los dos contadores.
      - **Clasificar VUS de 50 kHz en subtipos**: detecta las VUS de 50 kHz y las clasifica (más lento).
      - **Clasificar VUS de 50 kHz en subtipos y contar VUS de 22 kHz**: corre la clasificación de 50 kHz y el contador de 22 kHz.
-   - *Las grabaciones tienen burucha*: márquela si las grabaciones son con burucha. Si además el análisis incluye las VUS de 22 kHz, el programa muestra una **precaución**: el desempeño del contador de 22 kHz con burucha es pobre (solo se validó sin burucha; ver [Desempeño](#desempeño)). Al presionar Analizar pregunta si seguir de todos modos, y deja la precaución en `ADVERTENCIA_22kHz.txt`. Los modelos de 50 kHz funcionan con y sin burucha.
+   - *Las grabaciones tienen burucha*: márquela si las grabaciones son con burucha. Si además el análisis incluye las VUS de 22 kHz, el programa muestra una **precaución**: el desempeño del contador de 22 kHz con burucha es pobre (solo se validó sin burucha; ver [Desempeño](#desempeño)). Al presionar Analizar pregunta si seguir de todos modos, y deja la precaución en `ADVERTENCIA_22kHz.txt`. Los modelos de 50 kHz funcionan con y sin burucha; sin burucha, el contador de 50 kHz aplica además un filtro de falsos positivos (ver [Desempeño](#desempeño)).
    - *Modelo de clasificación*: **Preciso** (4 modelos promediados; recomendado) o **Rápido** (1 modelo, unas 4 veces más rápido).
    - *Resultados*: solo las tablas de anotaciones, o también el resumen por grabación.
    - *Analizar solo los primeros ... minutos* (0 = toda la grabación).
@@ -162,9 +162,9 @@ Evaluado en 18 grabaciones de prueba independientes de C3188, que no se usaron p
 |---|---|---|---|
 | C3188 (con burucha, 18 grabaciones) | 93 % | 91 % | 0.92 |
 | Proyecto anterior, con burucha (11 grabaciones) | 93 % | 88 % | 0.90 |
-| Proyecto anterior, sin burucha (campo abierto, 4 grabaciones) | 90 % | 69 % | 0.78 |
+| Proyecto anterior, sin burucha (campo abierto, 4 grabaciones) | 89 % | 76 % | 0.82 |
 
-En las grabaciones sin burucha casi todas las detecciones de más están en dos grabaciones, posiblemente con llamadas que no se anotaron.
+**Filtro de falsos positivos** (análogo al Random Forest de ohun). Cuando la casilla *Las grabaciones tienen burucha* **no** está marcada, cada detección de 50 kHz pasa por un segundo filtro: una regresión logística que, con 24 medidas de la detección (probabilidades del detector, duración, frecuencia pico y su variación, ancho de banda, entropía, relación señal/ruido contra el ruido alrededor, detecciones vecinas), decide si es una llamada o una detección falsa. Se entrenó con detecciones "fuera de muestra" de las grabaciones de entrenamiento (el detector se reentrenó en 4 particiones para que cada grabación se analizara con un modelo que no la vio). En las grabaciones sin burucha sube la precisión de 69 % a 76 % y el F1 de 0.78 a 0.82 (la concordancia del conteo por grabación, de 0.92 a 0.98). En grabaciones con burucha no mejoraba (F1 0.92 y 0.90 con y sin filtro), así que allí se usa el filtro anterior (probabilidad media del detector ≥ 0.55). Si se aplicara por error a grabaciones con burucha, el resultado es casi el mismo. Las detecciones de más que quedan sin burucha están casi todas en dos grabaciones, posiblemente con llamadas que no se anotaron.
 
 **Contar VUS de 22 kHz** (detector liviano entrenado solo con las llamadas de 22 kHz del proyecto anterior; C3188 no tiene llamadas de 22 kHz anotadas):
 
