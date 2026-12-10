@@ -1,4 +1,4 @@
-usvtools: detección y clasificación automática de vocalizaciones ultrasónicas de 50 kHz de ratas
+usvtools: detección y clasificación automática de vocalizaciones ultrasónicas de 50 kHz de ratas (y conteo de las de 22 kHz)
 Proyecto C3188, Centro de Investigación en Neurociencias, Universidad de Costa Rica
 
 INSTALACIÓN (una sola vez por computadora, con internet)
@@ -21,7 +21,7 @@ USO
  5. Presione "Analizar". Al terminar puede cerrar el navegador.
 
 FORMATO DE LAS GRABACIONES
- - Los modelos se entrenaron con grabaciones a 250 kHz (banda de 30-115 kHz).
+ - Los modelos se entrenaron con grabaciones a 250 kHz (espectrograma de 15 a 120 kHz).
  - Formatos: wav, flac, aiff (también w64, rf64). Cualquier profundidad de bits y duración.
  - Solo se analizan grabaciones a 250 kHz, la frecuencia de todas las grabaciones de entrenamiento. Si alguna está a
    otra frecuencia, no se analiza nada hasta homogeneizarlas.
@@ -37,7 +37,9 @@ RESULTADOS (en la carpeta escogida)
  all_calls.csv                        todas las vocalizaciones de todas las grabaciones
  subtype_counts.csv                   número de vocalizaciones de cada subtipo por grabación (opción resumen)
  subtype_proportions.csv              proporción de cada subtipo por grabación (opción resumen)
- call_counts.csv                      número de VUS y VUS por minuto por grabación (opción "Solo detectar" + resumen)
+ call_counts.csv                      número de VUS y VUS por minuto por grabación (opción "Solo contar VUS de 50 kHz" + resumen)
+ *22kHz*                              lo mismo para "Solo contar VUS de 22 kHz" (<grabación>.22kHz.Table.1.selections.txt,
+                                      all_calls_22kHz.csv, call_counts_22kHz.csv; ADVERTENCIA_22kHz.txt si hay burucha)
  ajustes_de_formato.csv               grabaciones analizadas a partir de su copia a 250 kHz y de varios canales
  Todos los resultados llevan el nombre y la ruta de la grabación original (también si se analizó su copia a 250 kHz;
  los tiempos son los mismos).
@@ -46,10 +48,13 @@ RESULTADOS (en la carpeta escogida)
 DESEMPEÑO (18 grabaciones independientes): detecta el 94% de las vocalizaciones; el 91% de las detecciones
 son vocalizaciones reales; subtipo correcto en el 85% (flat 81%, trill 85%, subtipos compuestos 29-77%).
 Las proporciones de subtipos por grabación coinciden en un 96% con la clasificación manual (mediana).
-"Solo detectar" (detector liviano, un solo modelo para grabaciones con y sin burucha): F1 0,92 en C3188,
-0,87 en grabaciones con burucha y 0,77 en grabaciones sin burucha (campo abierto) de otro proyecto.
+"Solo contar VUS de 50 kHz" (detector liviano, un solo modelo para grabaciones con y sin burucha): F1 0,92 en C3188,
+0,90 en grabaciones con burucha y 0,78 en grabaciones sin burucha (campo abierto) de otro proyecto.
+"Solo contar VUS de 22 kHz": F1 0,85 en grabaciones sin burucha; NO está validado con burucha (F1 0,27): el programa
+pregunta si hay burucha y advierte que esos conteos no son confiables.
 Los subtipos compuestos poco frecuentes deben interpretarse con cautela.
 
 Uso desde R:  usvtools::usv_check_format("carpeta/con/grabaciones")        # frecuencia de cada grabación y qué falta
               usvtools::usv_homogenize("carpeta/con/grabaciones")          # copias a 250 kHz de las que no lo están
               usvtools::usv_detect("carpeta/con/grabaciones", "carpeta/resultados", summary = TRUE)
+              usvtools::usv_detect("carpeta/con/grabaciones", "carpeta/resultados", call_type = "22", bedding = FALSE)

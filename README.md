@@ -8,7 +8,7 @@ Marcelo Araya-Salas
 Structural variation of rat ultrasonic vocalization and its contextual
 underpinings
 
-*Updated on 2026-12-09 16:35:35.030554*
+*Updated on 2026-12-09 18:45:06.319683*
 
 <!-- README.md is generated from README.Rmd. Please edit that file -->
 
@@ -25,7 +25,8 @@ General information about the project (study system, goals, etc)
 
 ## Programa “Analizar VUS” (Windows) y paquete usvtools
 
-Detección y clasificación automática de VUS de 50 kHz de ratas.
+Detección y clasificación automática de VUS de 50 kHz de ratas, y conteo
+de VUS de 22 kHz.
 
 **Instalar en Windows:**
 

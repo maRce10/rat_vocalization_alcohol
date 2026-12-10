@@ -1,1 +1,1 @@
-{"thr_activity": 0.3, "thr_onset": 0.9, "conf": 0.5, "band_khz": [30.0, 115.0]}
+{"thr_activity": 0.4, "thr_onset": 1.01, "conf": 0.55, "band_khz": null, "call_type": "50kHz"}

@@ -250,19 +250,26 @@ class LightNet(nn.Module):
         return self.fine(torch.cat([h, sk], 1))
 
 
+CALL_MODELS = {"50": "detector_liviano", "22": "contador_22khz"}   # file prefix of the light detector of each call type
+CALL_BAND_HZ = {"50": (20000, 110000), "22": (15000, 35000)}       # Low / High Freq of the Raven boxes
+
+
 class CallDetector(Detector):
-    """detection only: light detector of whole calls (file detector_liviano.pt + detector_liviano.json in the model folder)"""
-    def __init__(self, model_dir, device="auto", threads=None):
+    """detection only: light detector of whole calls (files <prefix>*.pt + <prefix>.json in the model folder;
+    prefix detector_liviano for 50-kHz calls, contador_22khz for 22-kHz calls)"""
+    def __init__(self, model_dir, device="auto", threads=None, call_type="50"):
         if device == "auto": device = "cuda" if torch.cuda.is_available() else "cpu"
         self.dev = device
         if threads: torch.set_num_threads(int(threads))
-        mps = sorted(glob.glob(os.path.join(model_dir, "detector_liviano*.pt")))
-        if not mps: raise FileNotFoundError(f"no está el detector liviano (detector_liviano*.pt) en {model_dir}")
+        pre = CALL_MODELS[str(call_type)]
+        mps = sorted(glob.glob(os.path.join(model_dir, pre + "*.pt")))
+        if not mps: raise FileNotFoundError(f"no está el detector de VUS de {call_type} kHz ({pre}*.pt) en {model_dir}")
         self.nets = [_load(LightNet(), mp, device) for mp in mps]; self.n_sets = len(self.nets)
-        th = json.load(open(os.path.join(model_dir, "detector_liviano.json")))
+        th = json.load(open(os.path.join(model_dir, pre + ".json")))
         self.thr_a, self.thr_o, self.conf = th["thr_activity"], th["thr_onset"], th.get("conf", 0)
-        lo, hi = th.get("band_khz", [15, 120]); f = _freqs[FSEL][::-1] / 1000    # spectrogram rows, high frequencies on top
-        self.out_rows = (f < lo) | (f > hi)
+        band = th.get("band_khz") or [0, 1e9]                 # null: whole spectrogram (15-120 kHz)
+        f = _freqs[FSEL][::-1] / 1000                         # spectrogram rows, high frequencies on top
+        self.out_rows = (f < band[0]) | (f > band[1])
 
     @torch.no_grad()
     def call_probs(self, s, chunk=32768, margin=1024):
@@ -293,7 +300,7 @@ class CallDetector(Detector):
         return c
 
     def process(self, path, max_seconds=None, fmt=None):
-        x = _read(path, max_seconds, **(fmt or {})); s = self.spectrogram(x); s[self.out_rows] = 0      # band-pass (30-115 kHz)
+        x = _read(path, max_seconds, **(fmt or {})); s = self.spectrogram(x); s[self.out_rows] = 0      # band-pass (if the detector was trained with one)
         c = self.decode_calls(self.call_probs(s))
         return (c if len(c) else None), None
 
@@ -454,16 +461,22 @@ def homogenize(files, channel=1, progress=None):
     return check_files(files, channel)
 
 
-def raven_table(c, classify=True):
+WARN_22_BEDDING = ("ADVERTENCIA: el contador de VUS de 22 kHz solo se validó en grabaciones sin burucha (F1 = 0.85). "
+                   "En grabaciones con burucha encontró muy pocas de las llamadas anotadas (F1 = 0.27), así que estos "
+                   "conteos no son confiables: revise las detecciones en Raven antes de usarlas.")
+
+
+def raven_table(c, classify=True, call_type="50"):
+    lo, hi = CALL_BAND_HZ[str(call_type)]
     d = {"Selection": np.arange(1, len(c) + 1), "View": "Spectrogram 1", "Channel": 1,
          "Begin Time (s)": c.start.round(5).values, "End Time (s)": c.end.round(5).values,
-         "Low Freq (Hz)": 20000, "High Freq (Hz)": 110000}
+         "Low Freq (Hz)": lo, "High Freq (Hz)": hi}
     if classify: d.update({"subtype": c.subtype.map(LAB_ES).values, "sequence": c.sequence.values, "confidence": c.confidence.round(3).values})
     return pd.DataFrame(d)
 
 
 def run(files, out_dir, model_dir, summary=True, combined=True, classify=True, n_models=None, device="auto", threads=None,
-        max_seconds=None, progress=None, resample=False, channel=1, originals=None):
+        max_seconds=None, progress=None, resample=False, channel=1, originals=None, call_type="50", bedding=None):
     """Analyze a list of recordings. Writes one Raven selection table per recording (<name>.Table.1.selections.txt,
     one row per USV call) and all_calls.csv (all recordings). If summary: with classify, subtype_counts.csv and
     subtype_proportions.csv (calls of each subtype per recording, total, minutes analyzed, calls per minute);
@@ -474,7 +487,15 @@ def run(files, out_dir, model_dir, summary=True, combined=True, classify=True, n
     copies made by homogenize(). All outputs then refer to the original (name and path; times are the same, resampling
     does not change them); the analyzed copy is listed in ajustes_de_formato.csv.
     Recordings with the same name in different folders get _2, _3... in their output names.
+    call_type="22": count 22-kHz calls (light detector contador_22khz; detection only, classify is ignored). Outputs get
+    the suffix _22kHz (<name>.22kHz.Table.1.selections.txt, all_calls_22kHz.csv, call_counts_22kHz.csv) so they do not
+    overwrite the 50-kHz results. This counter was validated only on recordings without bedding: with bedding=True a
+    warning is returned (out["warning"]) and written to ADVERTENCIA_22kHz.txt in out_dir.
     progress(i, n, message) is called before / after each recording. Returns a dict with the output paths."""
+    call_type = str(call_type)
+    if call_type not in CALL_MODELS: raise ValueError("call_type must be '50' or '22'")
+    if call_type == "22": classify = False
+    sfx = "_22kHz" if call_type == "22" else ""; tsfx = ".22kHz" if call_type == "22" else ""
     os.makedirs(out_dir, exist_ok=True); files = list(files)
     origs = [os.path.normpath(o) for o in originals] if originals is not None else [os.path.normpath(f) for f in files]
     if len(origs) != len(files): raise ValueError("originals must have the same length as files")
@@ -483,7 +504,7 @@ def run(files, out_dir, model_dir, summary=True, combined=True, classify=True, n
         nm = os.path.basename(o); k = seen.get(nm.lower(), 0) + 1; seen[nm.lower()] = k
         onames.append(nm if k == 1 else f"{os.path.splitext(nm)[0]}_{k}{os.path.splitext(nm)[1]}")
     if progress: progress(0, len(files), "Cargando modelos...")
-    det = Detector(model_dir, n_models, device, threads) if classify else CallDetector(model_dir, device, threads)
+    det = Detector(model_dir, n_models, device, threads) if classify else CallDetector(model_dir, device, threads, call_type)
     rows, errors, nmap, mins, adj = [], [], {}, {}, []
     fmt = {"resample": resample, "channel": channel}
     cols = ["start", "end", "n_subunits", "sequence", "subtype", "confidence"] if classify else ["start", "end"]
@@ -508,15 +529,19 @@ def run(files, out_dir, model_dir, summary=True, combined=True, classify=True, n
         if "confidence" in c: c["confidence"] = c["confidence"].astype(float)
         c["duration_ms"] = ((c.end - c.start) * 1000).astype(float)
         base = os.path.splitext(name)[0]
-        raven_table(c, classify).to_csv(os.path.join(out_dir, base + ".Table.1.selections.txt"), sep="\t", index=False)
+        raven_table(c, classify, call_type).to_csv(os.path.join(out_dir, base + tsfx + ".Table.1.selections.txt"), sep="\t", index=False)
         rows.append(c.assign(archivo=name, ruta=orig)); nmap[name] = len(c)
         if progress: progress(i + 1, len(files), f"{name}: {len(c)} VUS ({time.time() - t0:.0f} s)")
-    out = {"n_files": len(files), "n_ok": len(nmap), "errors": errors, "device": det.dev, "n_model_sets": det.n_sets, "classify": classify}
+    out = {"n_files": len(files), "n_ok": len(nmap), "errors": errors, "device": det.dev, "n_model_sets": det.n_sets, "classify": classify,
+           "call_type": call_type}
+    if call_type == "22" and bedding:
+        out["warning"] = WARN_22_BEDDING
+        with open(os.path.join(out_dir, "ADVERTENCIA_22kHz.txt"), "w", encoding="utf-8") as fh: fh.write(WARN_22_BEDDING + "\n")
     allc = pd.concat(rows, ignore_index=True) if rows else pd.DataFrame(columns=["archivo", "subtype"] + cols)
     if combined and len(allc):
         a = allc[["archivo"] + cols + ["duration_ms", "ruta"]].copy()
         if classify: a["subtype"] = a.subtype.map(LAB_ES)
-        a.round(5).to_csv(os.path.join(out_dir, "all_calls.csv"), index=False); out["all_calls"] = os.path.join(out_dir, "all_calls.csv")
+        a.round(5).to_csv(os.path.join(out_dir, f"all_calls{sfx}.csv"), index=False); out["all_calls"] = os.path.join(out_dir, f"all_calls{sfx}.csv")
     if summary:
         names = [nm for nm in onames if nm in nmap]; rmap = dict(zip(onames, origs))
         ruta = pd.Series([rmap[nm] for nm in names], index=names)
@@ -530,10 +555,10 @@ def run(files, out_dir, model_dir, summary=True, combined=True, classify=True, n
             out["counts"] = os.path.join(out_dir, "subtype_counts.csv"); out["proportions"] = os.path.join(out_dir, "subtype_proportions.csv")
         else:
             n = pd.Series(nmap, dtype=float).reindex(names)
-            pd.DataFrame({"VUS": n.astype("Int64"), "minutos": m, "VUS_por_minuto": (n / m).round(2), "ruta": ruta}).rename_axis("archivo").to_csv(os.path.join(out_dir, "call_counts.csv"))
-            out["counts"] = os.path.join(out_dir, "call_counts.csv")
-    if errors: pd.DataFrame(errors).to_csv(os.path.join(out_dir, "errors.csv"), index=False)
-    if adj: pd.DataFrame(adj).to_csv(os.path.join(out_dir, "ajustes_de_formato.csv"), index=False); out["format_adjustments"] = os.path.join(out_dir, "ajustes_de_formato.csv")
+            pd.DataFrame({"VUS": n.astype("Int64"), "minutos": m, "VUS_por_minuto": (n / m).round(2), "ruta": ruta}).rename_axis("archivo").to_csv(os.path.join(out_dir, f"call_counts{sfx}.csv"))
+            out["counts"] = os.path.join(out_dir, f"call_counts{sfx}.csv")
+    if errors: pd.DataFrame(errors).to_csv(os.path.join(out_dir, f"errors{sfx}.csv"), index=False)
+    if adj: pd.DataFrame(adj).to_csv(os.path.join(out_dir, f"ajustes_de_formato{sfx}.csv"), index=False); out["format_adjustments"] = os.path.join(out_dir, f"ajustes_de_formato{sfx}.csv")
     out["n_adjusted"] = len(adj)
     if progress: progress(len(files), len(files), "Listo")
     return out

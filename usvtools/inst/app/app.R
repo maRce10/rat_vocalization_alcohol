@@ -25,7 +25,14 @@ ui <- fluidPage(
       div(class = "step", h4("3. Opciones"),
           radioButtons("task", "Análisis",
                        c("Detectar y clasificar en subtipos" = "classify",
-                         "Solo detectar (contar VUS sin subtipos; mucho más rápido)" = "detect")),
+                         "Solo contar VUS de 50 kHz (sin subtipos; mucho más rápido)" = "detect",
+                         "Solo contar VUS de 22 kHz (validado solo sin burucha)" = "detect22")),
+          conditionalPanel("input.task == 'detect22'",
+                           radioButtons("bedding", "¿Las grabaciones tienen burucha?", c("No" = "no", "Sí" = "si"), inline = TRUE),
+                           conditionalPanel("input.bedding == 'si'", div(class = "alert alert-warning",
+                             strong("Advertencia: "), "el contador de VUS de 22 kHz solo se validó en grabaciones sin burucha (F1 = 0.85). ",
+                             "Con burucha encontró muy pocas de las llamadas anotadas (F1 = 0.27): los conteos no son confiables ",
+                             "y hay que revisar las detecciones en Raven."))),
           radioButtons("what", "Resultados",
                        c("Solo las anotaciones (tablas de selección de Raven)" = "ann",
                          "Anotaciones y resumen por grabación (VUS por subtipo y por minuto)" = "sum"), selected = "sum"),
@@ -106,6 +113,8 @@ server <- function(input, output, session) {
     t0 <- Sys.time()
     res <- withProgress(message = "Preparando...", value = 0, {
       tryCatch(usvtools::usv_detect(rv$files, rv$out, summary = input$what == "sum", classify = input$task == "classify", mode = input$mode,
+                                    call_type = if (input$task == "detect22") "22" else "50",
+                                    bedding = input$task == "detect22" && identical(input$bedding, "si"),
                                     max_minutes = if (isTRUE(input$max_min > 0)) input$max_min else NULL,
                                     progress = function(i, n, msg) setProgress(value = i / max(n, 1), message = msg)),
                error = function(e) e)
@@ -118,6 +127,7 @@ server <- function(input, output, session) {
     rv$msg <- div(class = "alert alert-success",
                   strong(sprintf("Listo: %d de %d grabaciones analizadas en %s min.", res$n_ok, res$n_files, mins)),
                   br(), "Resultados en: ", code(rv$out),
+                  if (!is.null(res$warning)) div(class = "alert alert-warning", res$warning),
                   if (length(err)) div(class = "text-danger", sprintf("%d grabaciones con error (ver errors.csv): %s", length(err),
                                        paste(vapply(err, function(e) e$archivo, ""), collapse = ", "))),
                   br(), actionButton("open_out", "Abrir la carpeta de resultados", icon = icon("folder-open")))

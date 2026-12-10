@@ -37,7 +37,7 @@ General information about the project (study system, goals, etc)
 
 ## Programa "Analizar VUS" (Windows) y paquete usvtools
 
-Detección y clasificación automática de VUS de 50 kHz de ratas.
+Detección y clasificación automática de VUS de 50 kHz de ratas, y conteo de VUS de 22 kHz.
 
 **Instalar en Windows:**
 
