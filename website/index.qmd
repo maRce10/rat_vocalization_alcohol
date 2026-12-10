@@ -11,7 +11,7 @@ how they were trained, and every version that was compared.
 
 ::: {.callout-tip}
 ## Looking for the program?
-The final models are available in **SqueakID**, a free program for Windows with its own site:
+The final models are available in **SqueakID**, a free program for Windows, Mac and Ubuntu with its own site:
 [installation, manual and performance](https://marce10.github.io/SqueakID/).
 :::
 

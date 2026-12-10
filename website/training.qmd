@@ -11,7 +11,7 @@ what a call looks like. Then we checked them on recordings they had **never seen
 
 ```{mermaid}
 %%{init: {'flowchart': {'wrappingWidth': 700}}}%%
-flowchart LR
+flowchart TD
   A["Recordings<br/>(250 kHz)"] --> B["People mark<br/>every call"]
   B --> C["Quality control<br/>and curation"]
   C --> D["Split by recording:<br/>training / test"]
@@ -82,7 +82,7 @@ Classifying needs more detail, so it works in three steps:
 
 ```{mermaid}
 %%{init: {'flowchart': {'wrappingWidth': 700}}}%%
-flowchart LR
+flowchart TD
   S["Spectrogram"] --> D["<b>Piece detector</b><br/>finds each piece and<br/>its type (flat / trill / complex)"]
   D --> J["Pieces less than 5 ms<br/>apart → one call"]
   J --> P["<b>Piece classifier</b><br/>looks again at each piece"]
