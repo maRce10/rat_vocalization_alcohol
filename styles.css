@@ -25,3 +25,6 @@
 .hero { font-size: 1.12rem; line-height: 1.6; }
 .step-number { display: inline-block; width: 1.7rem; height: 1.7rem; line-height: 1.7rem; border-radius: 50%; background: #408AB4;
   color: #fff; text-align: center; font-weight: 700; margin-right: 0.4rem; }
+/* diagrams: dark text */
+:root { --mermaid-label-fg-color: #212529; --mermaid-fg-color: #212529; }
+.mermaid .nodeLabel, .mermaid .edgeLabel, .mermaid .edgeLabel p { color: #212529 !important; }

@@ -178,7 +178,7 @@ ul.task-list li input[type="checkbox"] {
 <p></p><figure class="figure"><p></p>
 <div>
 <pre class="mermaid mermaid-js">%%{init: {'flowchart': {'wrappingWidth': 700}}}%%
-flowchart LR
+flowchart TD
   A["Recordings&lt;br/&gt;(250 kHz)"] --&gt; B["People mark&lt;br/&gt;every call"]
   B --&gt; C["Quality control&lt;br/&gt;and curation"]
   C --&gt; D["Split by recording:&lt;br/&gt;training / test"]
@@ -246,7 +246,7 @@ flowchart TD
 <p></p><figure class="figure"><p></p>
 <div>
 <pre class="mermaid mermaid-js">%%{init: {'flowchart': {'wrappingWidth': 700}}}%%
-flowchart LR
+flowchart TD
   S["Spectrogram"] --&gt; D["&lt;b&gt;Piece detector&lt;/b&gt;&lt;br/&gt;finds each piece and&lt;br/&gt;its type (flat / trill / complex)"]
   D --&gt; J["Pieces less than 5 ms&lt;br/&gt;apart → one call"]
   J --&gt; P["&lt;b&gt;Piece classifier&lt;/b&gt;&lt;br/&gt;looks again at each piece"]
