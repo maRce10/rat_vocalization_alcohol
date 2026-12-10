@@ -461,9 +461,9 @@ def homogenize(files, channel=1, progress=None):
     return check_files(files, channel)
 
 
-WARN_22_BEDDING = ("ADVERTENCIA: el contador de VUS de 22 kHz solo se validó en grabaciones sin burucha (F1 = 0.85). "
-                   "En grabaciones con burucha encontró muy pocas de las llamadas anotadas (F1 = 0.27), así que estos "
-                   "conteos no son confiables: revise las detecciones en Raven antes de usarlas.")
+WARN_22_BEDDING = ("PRECAUCIÓN: el desempeño del contador de VUS de 22 kHz en grabaciones con burucha es pobre. Solo se validó "
+                   "en grabaciones sin burucha (F1 = 0.85); con burucha encontró muy pocas de las llamadas anotadas (F1 = 0.27), "
+                   "así que estos conteos de 22 kHz no son confiables: revise las detecciones en Raven antes de usarlas.")
 
 
 def raven_table(c, classify=True, call_type="50"):
@@ -561,4 +561,44 @@ def run(files, out_dir, model_dir, summary=True, combined=True, classify=True, n
     if adj: pd.DataFrame(adj).to_csv(os.path.join(out_dir, f"ajustes_de_formato{sfx}.csv"), index=False); out["format_adjustments"] = os.path.join(out_dir, f"ajustes_de_formato{sfx}.csv")
     out["n_adjusted"] = len(adj)
     if progress: progress(len(files), len(files), "Listo")
+    return out
+
+
+ANALYSES = {   # analysis -> list of (call_type, classify) stages
+    "count50": [("50", False)], "count22": [("22", False)], "count50_22": [("50", False), ("22", False)],
+    "classify50": [("50", True)], "classify50_count22": [("50", True), ("22", False)]}
+_STAGE_WEIGHT = {False: 1.0, True: 8.0}            # relative run time of counting / classifying (for the progress bar)
+
+
+def analyze(files, out_dir, model_dir, analysis="classify50", bedding=False, summary=True, n_models=None, device="auto",
+            threads=None, max_seconds=None, progress=None, originals=None, channel=1):
+    """Run one of the program's analyses (see ANALYSES): count 50-kHz calls, count 22-kHz calls, count both, classify
+    50-kHz calls into subtypes, or classify 50-kHz calls and count 22-kHz calls. Each stage is a call to run(); all
+    outputs go to out_dir (22-kHz outputs carry the suffix 22kHz). When both call types are analyzed and summary=True,
+    resumen_50_y_22kHz.csv gives per recording the 50- and 22-kHz calls, minutes analyzed and calls per minute.
+    bedding: whether the recordings have bedding; with a 22-kHz stage and bedding=True, out["warning"] holds the
+    warning that the 22-kHz counter performs poorly with bedding (also written to ADVERTENCIA_22kHz.txt).
+    Returns a dict: stages (the run() result of each stage), n_files, n_ok, errors, device, warning, counts."""
+    if analysis not in ANALYSES: raise ValueError(f"analysis must be one of {list(ANALYSES)}")
+    stages = ANALYSES[analysis]; w = [_STAGE_WEIGHT[c] for _, c in stages]; tot = sum(w)
+    res, done = [], 0.0
+    for k, (ct, cl) in enumerate(stages):
+        lab = ("Clasificando VUS de 50 kHz" if cl else f"Contando VUS de {ct} kHz") + (f" (paso {k + 1} de {len(stages)})" if len(stages) > 1 else "")
+        def prog(i, n, msg, a=done / tot, b=w[k] / tot, lab=lab):
+            if progress: progress(a + b * i / max(n, 1), 1, f"{lab}: {msg}")
+        res.append(run(files, out_dir, model_dir, summary=summary, classify=cl, n_models=n_models, device=device, threads=threads,
+                       max_seconds=max_seconds, progress=prog, channel=channel, originals=originals, call_type=ct, bedding=bedding))
+        done += w[k]
+    out = {"analysis": analysis, "stages": res, "n_files": res[0]["n_files"], "n_ok": min(r["n_ok"] for r in res),
+           "errors": [dict(e, analisis=f"{r['call_type']} kHz") for r in res for e in r["errors"]], "device": res[0]["device"],
+           "warning": next((r["warning"] for r in res if r.get("warning")), None), "counts": res[0].get("counts")}
+    if summary and len(stages) == 2 and all(r.get("counts") for r in res):
+        a, b = (pd.read_csv(r["counts"]) for r in res)
+        n50 = a["total"] if "total" in a else a["VUS"]
+        s = pd.DataFrame({"archivo": a.archivo, "VUS_50kHz": n50}).merge(b[["archivo", "VUS", "minutos", "ruta"]].rename(columns={"VUS": "VUS_22kHz"}), on="archivo", how="left")
+        s["VUS_50kHz_por_minuto"] = (s.VUS_50kHz / s.minutos).round(2); s["VUS_22kHz_por_minuto"] = (s.VUS_22kHz / s.minutos).round(2)
+        p = os.path.join(out_dir, "resumen_50_y_22kHz.csv")
+        s[["archivo", "VUS_50kHz", "VUS_22kHz", "minutos", "VUS_50kHz_por_minuto", "VUS_22kHz_por_minuto", "ruta"]].to_csv(p, index=False)
+        out["counts"] = p
+    if progress: progress(1, 1, "Listo")
     return out

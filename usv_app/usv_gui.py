@@ -12,7 +12,7 @@ import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
 
 APP_NAME = "Analizar VUS"
-VERSION = "0.3.0"
+VERSION = "0.4.0"
 if getattr(sys, "frozen", False):                       # PyInstaller
     BASE = getattr(sys, "_MEIPASS", os.path.dirname(sys.executable))
 else:
@@ -75,14 +75,17 @@ class App(tk.Tk):
 
         # 3. options
         f3 = ttk.LabelFrame(self, text="3. Opciones", style="H.TLabelframe"); f3.pack(fill="x", **pad)
-        self.task = tk.StringVar(value="classify"); self.what = tk.StringVar(value="sum")
+        self.task = tk.StringVar(value="classify50"); self.what = tk.StringVar(value="sum"); self.bedding = tk.BooleanVar(value=False)
         self.mode = tk.StringVar(value="accurate"); self.minutes = tk.StringVar(value="0")
         row1 = ttk.Frame(f3); row1.pack(fill="x", padx=6, pady=(4, 2))
         c1 = ttk.Frame(row1); c1.pack(side="left", anchor="n")
         ttk.Label(c1, text="Análisis").pack(anchor="w")
-        ttk.Radiobutton(c1, text="Detectar y clasificar en subtipos", value="classify", variable=self.task, command=self.sync).pack(anchor="w")
-        ttk.Radiobutton(c1, text="Solo contar VUS de 50 kHz (sin subtipos; mucho más rápido)", value="detect", variable=self.task, command=self.sync).pack(anchor="w")
-        ttk.Radiobutton(c1, text="Solo contar VUS de 22 kHz (validado solo sin burucha)", value="detect22", variable=self.task, command=self.sync).pack(anchor="w")
+        for txt, val in (("Contar VUS de 50 kHz (rápido)", "count50"), ("Contar VUS de 22 kHz (rápido)", "count22"),
+                         ("Contar VUS de 50 y de 22 kHz (rápido)", "count50_22"), ("Clasificar VUS de 50 kHz en subtipos", "classify50"),
+                         ("Clasificar VUS de 50 kHz en subtipos y contar VUS de 22 kHz", "classify50_count22")):
+            ttk.Radiobutton(c1, text=txt, value=val, variable=self.task, command=self.sync).pack(anchor="w")
+        ttk.Checkbutton(c1, text="Las grabaciones tienen burucha", variable=self.bedding, command=self.sync).pack(anchor="w", pady=(6, 0))
+        self.bed_lbl = ttk.Label(c1, text="", foreground="#b26a00", wraplength=420, justify="left"); self.bed_lbl.pack(anchor="w")
         c2 = ttk.Frame(row1); c2.pack(side="left", padx=30, anchor="n")
         self.mode_lbl = ttk.Label(c2, text="Modelo de clasificación"); self.mode_lbl.pack(anchor="w")
         self.rb_acc = ttk.Radiobutton(c2, text="Preciso (4 modelos)", value="accurate", variable=self.mode); self.rb_acc.pack(anchor="w")
@@ -91,7 +94,7 @@ class App(tk.Tk):
         c3 = ttk.Frame(row2); c3.pack(side="left", anchor="n")
         ttk.Label(c3, text="Resultados").pack(anchor="w")
         ttk.Radiobutton(c3, text="Solo las anotaciones (tablas de selección de Raven)", value="ann", variable=self.what).pack(anchor="w")
-        ttk.Radiobutton(c3, text="Anotaciones y resumen por grabación (VUS por subtipo y por minuto)", value="sum", variable=self.what).pack(anchor="w")
+        ttk.Radiobutton(c3, text="Anotaciones y resumen por grabación (VUS por minuto y, si se clasifica, por subtipo)", value="sum", variable=self.what).pack(anchor="w")
         r = ttk.Frame(self); r.pack(fill="x", padx=16, pady=(0, 2))
         ttk.Label(r, text="Analizar solo los primeros ").pack(side="left")
         ttk.Spinbox(r, from_=0, to=600, width=5, textvariable=self.minutes).pack(side="left")
@@ -112,8 +115,10 @@ class App(tk.Tk):
         self.protocol("WM_DELETE_WINDOW", self.on_close)
 
     def sync(self):
-        st = "normal" if self.task.get() == "classify" else "disabled"
+        st = "normal" if self.task.get().startswith("classify") else "disabled"
         for w in (self.mode_lbl, self.rb_acc, self.rb_fast): w.config(state=st)
+        self.bed_lbl.config(text=("⚠ Precaución: el contador de VUS de 22 kHz tiene un desempeño pobre en grabaciones con burucha "
+                                  "(solo se validó sin burucha)." if self.bedding.get() and "22" in self.task.get() else ""))
 
     # ---- file list
     def add(self, paths, review=True):
@@ -230,21 +235,16 @@ class App(tk.Tk):
         todo = {}                                           # analyzed file -> original (an original and its copy both listed -> once)
         for an, orig in zip(self.review.analizar, self.review.original):
             if an not in todo or todo[an] == an: todo[an] = orig     # prefer the original's name over the copy's
-        bedding = None
-        if self.task.get() == "detect22":
-            ans = messagebox.askyesnocancel(APP_NAME, "¿Las grabaciones tienen burucha (lecho, viruta)?")
-            if ans is None: return self.reset_buttons()
-            if ans:
-                if not messagebox.askokcancel(APP_NAME, "ADVERTENCIA\n\nEl contador de VUS de 22 kHz solo se validó en grabaciones sin burucha "
-                                              "(F1 = 0.85). En grabaciones con burucha encontró muy pocas de las llamadas anotadas (F1 = 0.27), "
-                                              "así que los conteos no son confiables: habría que revisar las detecciones en Raven.\n\n"
-                                              "¿Analizar de todos modos?", icon="warning"): return self.reset_buttons()
-                self.write("ADVERTENCIA: conteo de VUS de 22 kHz en grabaciones con burucha; el contador no está validado para ellas.")
-            bedding = ans
+        bedding = bool(self.bedding.get())
+        if bedding and "22" in self.task.get():
+            if not messagebox.askokcancel(APP_NAME, "PRECAUCIÓN\n\nEl desempeño del contador de VUS de 22 kHz en grabaciones con burucha es pobre: "
+                                          "solo se validó en grabaciones sin burucha (F1 = 0.85). Con burucha encontró muy pocas de las "
+                                          "llamadas anotadas (F1 = 0.27), así que esos conteos no son confiables y hay que revisar las "
+                                          "detecciones en Raven.\n\n¿Analizar de todos modos?", icon="warning"): return self.reset_buttons()
+            self.write("PRECAUCIÓN: conteo de VUS de 22 kHz en grabaciones con burucha; el desempeño del contador es pobre con burucha.")
         if len(todo) < len(self.review): self.write(f"{len(self.review) - len(todo)} grabaciones repetidas (un original y su copia a 250 kHz): se analizan una sola vez.")
-        args = dict(files=list(todo), originals=list(todo.values()), out_dir=out, summary=self.what.get() == "sum", classify=self.task.get() == "classify",
-                    call_type="22" if self.task.get() == "detect22" else "50", bedding=bedding, n_models=1 if self.mode.get() == "fast" else None, max_seconds=mins * 60 if mins > 0 else None,
-                    resample=False, channel=1)
+        args = dict(files=list(todo), originals=list(todo.values()), out_dir=out, summary=self.what.get() == "sum", analysis=self.task.get(), bedding=bedding, n_models=1 if self.mode.get() == "fast" else None, max_seconds=mins * 60 if mins > 0 else None,
+                    channel=1)
         self.worker = threading.Thread(target=self.run_worker, args=(args, "analyze"), daemon=True); self.worker.start()
         self.after(200, self.poll)
 
@@ -261,7 +261,7 @@ class App(tk.Tk):
             if job == "homogenize":
                 t = usvdetect.homogenize(progress=progress, **args); self.q.put(("homogenized", t))
             else:
-                res = usvdetect.run(model_dir=MODEL_DIR, progress=progress, **args); self.q.put(("done", res))
+                res = usvdetect.analyze(model_dir=MODEL_DIR, progress=progress, **args); self.q.put(("done", res))
         except Cancelled:
             self.q.put(("cancelled",))
         except Exception as e:
@@ -291,9 +291,9 @@ class App(tk.Tk):
         mins = (time.time() - self.t0) / 60
         if m[0] == "done":
             r = m[1]; self.pb["value"] = 100; self.open_btn.config(state="normal")
-            txt = f"Listo: {r['n_ok']} de {r['n_files']} grabaciones analizadas en {mins:.1f} min ({r['device'].upper()}, " + \
-                  (f"{r['n_model_sets']} modelo(s) de clasificación)." if r["classify"] else
-                   ("conteo de VUS de 22 kHz)." if r.get("call_type") == "22" else "conteo de VUS de 50 kHz)."))
+            what = {"count50": "conteo de VUS de 50 kHz", "count22": "conteo de VUS de 22 kHz", "count50_22": "conteo de VUS de 50 y 22 kHz",
+                    "classify50": "clasificación de VUS de 50 kHz", "classify50_count22": "clasificación de VUS de 50 kHz y conteo de VUS de 22 kHz"}[r["analysis"]]
+            txt = f"Listo: {r['n_ok']} de {r['n_files']} grabaciones analizadas en {mins:.1f} min ({r['device'].upper()}, {what})."
             self.status.config(text=txt); self.write(txt)
             if r["errors"]:
                 self.write(f"{len(r['errors'])} grabaciones con error (ver errors.csv):")
@@ -341,13 +341,13 @@ def selftest(report):
         d = tempfile.mkdtemp(); f = os.path.join(d, "prueba.wav")
         sf.write(f, (0.01 * np.random.default_rng(0).standard_normal(250000 * 3)).astype("float32"), 250000)
         out = []
-        for classify, ct, tab in ((False, "50", "prueba.Table.1.selections.txt"), (False, "22", "prueba.22kHz.Table.1.selections.txt"),
-                                  (True, "50", "prueba.Table.1.selections.txt")):
-            o = os.path.join(d, f"res_{classify}_{ct}")
-            r = usvdetect.run([f], o, MODEL_DIR, classify=classify, call_type=ct, device="cpu")
-            if r["errors"] or r["n_ok"] != 1: raise RuntimeError(f"classify={classify} call_type={ct}: {r['errors']}")
-            if not os.path.exists(os.path.join(o, tab)): raise RuntimeError(f"no Raven table ({tab})")
-            out.append(f"classify={classify} call_type={ct}: ok, {r.get('n_model_sets', '-')} model set(s)")
+        for an in ("count50_22", "classify50_count22"):
+            o = os.path.join(d, an)
+            r = usvdetect.analyze([f], o, MODEL_DIR, analysis=an, bedding=True, device="cpu")
+            if r["errors"] or r["n_ok"] != 1: raise RuntimeError(f"{an}: {r['errors']}")
+            for tab in ("prueba.Table.1.selections.txt", "prueba.22kHz.Table.1.selections.txt", "resumen_50_y_22kHz.csv", "ADVERTENCIA_22kHz.txt"):
+                if not os.path.exists(os.path.join(o, tab)): raise RuntimeError(f"{an}: no {tab}")
+            out.append(f"{an}: ok, " + ", ".join(f"{s['call_type']} kHz {s['n_model_sets']} model set(s)" for s in r["stages"]))
         open(report, "w").write("OK\n" + "\n".join(out) + "\n"); return 0
     except Exception:
         open(report, "w").write("ERROR\n" + traceback.format_exc()); return 1
@@ -357,12 +357,13 @@ if __name__ == "__main__":
     import multiprocessing; multiprocessing.freeze_support()
     if "--selftest" in sys.argv: sys.exit(selftest(sys.argv[sys.argv.index("--selftest") + 1]))
     ap = argparse.ArgumentParser(); ap.add_argument("--files", nargs="*", default=[]); ap.add_argument("--out", default="")
-    ap.add_argument("--detect", action="store_true"); ap.add_argument("--detect22", action="store_true"); ap.add_argument("--fast", action="store_true"); ap.add_argument("--minutes", default="0"); ap.add_argument("--autorun", action="store_true")
+    ap.add_argument("--analysis", default="", choices=["", "count50", "count22", "count50_22", "classify50", "classify50_count22"]); ap.add_argument("--bedding", action="store_true"); ap.add_argument("--fast", action="store_true"); ap.add_argument("--minutes", default="0"); ap.add_argument("--autorun", action="store_true")
     a = ap.parse_args()
     app = App(a.files, a.out)
     if a.fast: app.mode.set("fast")
-    if a.detect: app.task.set("detect"); app.sync()
-    if a.detect22: app.task.set("detect22"); app.sync()
+    if a.analysis: app.task.set(a.analysis)
+    if a.bedding: app.bedding.set(True)
+    app.sync()
     app.minutes.set(a.minutes)
     if a.autorun: app.after(1500, app.start)
     app.mainloop()

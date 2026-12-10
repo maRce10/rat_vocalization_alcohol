@@ -14,10 +14,11 @@ USO
     momento la frecuencia de muestreo. Si alguna no está a 250 kHz, avisa: presione "Homogeneizar ahora" (o el botón
     "Homogeneizar (convertir a 250 kHz)"). Siga cuando el mensaje esté en verde (ver FORMATO).
  3. Escoja la carpeta donde guardar los resultados.
- 4. Escoja el análisis: detectar y clasificar en subtipos, o solo detectar (contar VUS; cerca de 1 min por grabación
-    sin tarjeta gráfica). Escoja si quiere solo las anotaciones o también el resumen de subtipos por grabación, y el modelo
-    (Preciso: 4 modelos, unos 10 min por grabación de 15 min en una computadora sin tarjeta gráfica;
-     Rápido: 1 modelo, unos 2,5 min).
+ 4. Escoja el análisis: contar VUS de 50 kHz, contar VUS de 22 kHz, contar las dos, clasificar VUS de 50 kHz en
+    subtipos, o clasificar VUS de 50 kHz y contar VUS de 22 kHz. Cada contador tarda cerca de 1 min por grabación de
+    15 min sin tarjeta gráfica; clasificar, con el modelo Preciso (4 modelos) unos 10 min y con el Rápido (1 modelo)
+    unos 2,5 min. Marque "Las grabaciones tienen burucha" si corresponde (el contador de 22 kHz tiene un desempeño
+    pobre con burucha y el programa lo advierte). Escoja si quiere solo las anotaciones o también el resumen.
  5. Presione "Analizar". Al terminar puede cerrar el navegador.
 
 FORMATO DE LAS GRABACIONES
@@ -37,8 +38,9 @@ RESULTADOS (en la carpeta escogida)
  all_calls.csv                        todas las vocalizaciones de todas las grabaciones
  subtype_counts.csv                   número de vocalizaciones de cada subtipo por grabación (opción resumen)
  subtype_proportions.csv              proporción de cada subtipo por grabación (opción resumen)
- call_counts.csv                      número de VUS y VUS por minuto por grabación (opción "Solo contar VUS de 50 kHz" + resumen)
- *22kHz*                              lo mismo para "Solo contar VUS de 22 kHz" (<grabación>.22kHz.Table.1.selections.txt,
+ call_counts.csv                      número de VUS y VUS por minuto por grabación (contar VUS de 50 kHz + resumen)
+ resumen_50_y_22kHz.csv               VUS de 50 y de 22 kHz por grabación y por minuto (cuando se analizan las dos)
+ *22kHz*                              lo mismo para las VUS de 22 kHz (<grabación>.22kHz.Table.1.selections.txt,
                                       all_calls_22kHz.csv, call_counts_22kHz.csv; ADVERTENCIA_22kHz.txt si hay burucha)
  ajustes_de_formato.csv               grabaciones analizadas a partir de su copia a 250 kHz y de varios canales
  Todos los resultados llevan el nombre y la ruta de la grabación original (también si se analizó su copia a 250 kHz;
@@ -48,13 +50,13 @@ RESULTADOS (en la carpeta escogida)
 DESEMPEÑO (18 grabaciones independientes): detecta el 94% de las vocalizaciones; el 91% de las detecciones
 son vocalizaciones reales; subtipo correcto en el 85% (flat 81%, trill 85%, subtipos compuestos 29-77%).
 Las proporciones de subtipos por grabación coinciden en un 96% con la clasificación manual (mediana).
-"Solo contar VUS de 50 kHz" (detector liviano, un solo modelo para grabaciones con y sin burucha): F1 0,92 en C3188,
+Contar VUS de 50 kHz (detector liviano, un solo modelo para grabaciones con y sin burucha): F1 0,92 en C3188,
 0,90 en grabaciones con burucha y 0,78 en grabaciones sin burucha (campo abierto) de otro proyecto.
-"Solo contar VUS de 22 kHz": F1 0,85 en grabaciones sin burucha; NO está validado con burucha (F1 0,27): el programa
-pregunta si hay burucha y advierte que esos conteos no son confiables.
+Contar VUS de 22 kHz: F1 0,85 en grabaciones sin burucha; desempeño pobre con burucha (F1 0,27). Marque "Las
+grabaciones tienen burucha" si corresponde: el programa muestra una precaución cuando el análisis incluye las de 22 kHz.
 Los subtipos compuestos poco frecuentes deben interpretarse con cautela.
 
 Uso desde R:  usvtools::usv_check_format("carpeta/con/grabaciones")        # frecuencia de cada grabación y qué falta
               usvtools::usv_homogenize("carpeta/con/grabaciones")          # copias a 250 kHz de las que no lo están
               usvtools::usv_detect("carpeta/con/grabaciones", "carpeta/resultados", summary = TRUE)
-              usvtools::usv_detect("carpeta/con/grabaciones", "carpeta/resultados", call_type = "22", bedding = FALSE)
+              usvtools::usv_detect("carpeta/con/grabaciones", "carpeta/resultados", analysis = "count50_22", bedding = FALSE)

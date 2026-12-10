@@ -37,7 +37,7 @@ El navegador puede advertir que el archivo "no se descarga con frecuencia" o "po
 
 ### 3. Abrir el programa
 
-Busque **Analizar VUS** en el menú Inicio o use el acceso directo del escritorio. La primera vez puede tardar hasta un minuto en abrir mientras carga los modelos; las siguientes es más rápido. Para probarlo, analice una grabación corta con la opción **Solo contar VUS de 50 kHz** (ver [Cómo usarlo](#cómo-usarlo)).
+Busque **Analizar VUS** en el menú Inicio o use el acceso directo del escritorio. La primera vez puede tardar hasta un minuto en abrir mientras carga los modelos; las siguientes es más rápido. Para probarlo, analice una grabación corta con la opción **Contar VUS de 50 kHz** (ver [Cómo usarlo](#cómo-usarlo)).
 
 El programa usa la tarjeta gráfica solo si la versión de PyTorch incluida la reconoce; si no, usa el procesador, lo que es más lento pero da los mismos resultados.
 
@@ -94,8 +94,8 @@ Prueba con una grabación de C3188 de 3 minutos, analizada tal cual a 250 kHz y 
 
 | Análisis | 250 kHz original | 192 kHz remuestreada |
 |---|---|---|
-| Solo contar VUS de 50 kHz (detector de la versión 0.2.0) | 57 | 49 (−14 %) |
-| Detectar y clasificar (VUS) | 59 | 61; 57 coinciden con las del original, y el 93 % de ellas tiene el mismo subtipo |
+| Contar VUS de 50 kHz (detector de la versión 0.2.0) | 57 | 49 (−14 %) |
+| Clasificar VUS de 50 kHz (VUS) | 59 | 61; 57 coinciden con las del original, y el 93 % de ellas tiene el mismo subtipo |
 
 ## Cómo usarlo
 
@@ -103,26 +103,29 @@ Prueba con una grabación de C3188 de 3 minutos, analizada tal cual a 250 kHz y 
 2. **Carpeta de resultados:** escoja dónde guardar los resultados.
 3. **Opciones:**
    - *Análisis*:
-     - **Detectar y clasificar en subtipos** (VUS de 50 kHz).
-     - **Solo contar VUS de 50 kHz**: cuenta las VUS de 50 kHz sin subtipos con el detector liviano; es mucho más rápido.
-     - **Solo contar VUS de 22 kHz**: cuenta las VUS de 22 kHz (llamadas largas entre 20 y 30 kHz) con su propio detector liviano. Al presionar Analizar, el programa pregunta si las grabaciones tienen burucha: este contador **solo se validó en grabaciones sin burucha**, y si se responde que sí, muestra una advertencia y pregunta si analizar de todos modos (ver [Desempeño](#desempeño)). Sus resultados llevan `22kHz` en el nombre, así que se pueden guardar en la misma carpeta que los de 50 kHz.
+     - **Contar VUS de 50 kHz (rápido)**: cuenta las VUS de 50 kHz sin subtipos con el detector liviano.
+     - **Contar VUS de 22 kHz (rápido)**: cuenta las VUS de 22 kHz (llamadas largas entre 20 y 30 kHz) con su propio detector liviano.
+     - **Contar VUS de 50 y de 22 kHz (rápido)**: corre los dos contadores.
+     - **Clasificar VUS de 50 kHz en subtipos**: detecta las VUS de 50 kHz y las clasifica (más lento).
+     - **Clasificar VUS de 50 kHz en subtipos y contar VUS de 22 kHz**: corre la clasificación de 50 kHz y el contador de 22 kHz.
+   - *Las grabaciones tienen burucha*: márquela si las grabaciones son con burucha. Si además el análisis incluye las VUS de 22 kHz, el programa muestra una **precaución**: el desempeño del contador de 22 kHz con burucha es pobre (solo se validó sin burucha; ver [Desempeño](#desempeño)). Al presionar Analizar pregunta si seguir de todos modos, y deja la precaución en `ADVERTENCIA_22kHz.txt`. Los modelos de 50 kHz funcionan con y sin burucha.
    - *Modelo de clasificación*: **Preciso** (4 modelos promediados; recomendado) o **Rápido** (1 modelo, unas 4 veces más rápido).
    - *Resultados*: solo las tablas de anotaciones, o también el resumen por grabación.
    - *Analizar solo los primeros ... minutos* (0 = toda la grabación).
 4. Presione **Analizar**. La barra de progreso avanza también dentro de cada grabación y muestra el porcentaje y el tiempo que falta (estimado). "Cancelar" detiene el análisis al terminar la grabación en curso; las grabaciones ya analizadas quedan guardadas.
 
-Tiempos aproximados en una computadora sin tarjeta gráfica, para una grabación de 15 min: Preciso unos 10 min, Rápido unos 2.5 min, Solo contar (50 o 22 kHz) alrededor de 1 min.
+Tiempos aproximados en una computadora sin tarjeta gráfica, para una grabación de 15 min: clasificar con Preciso unos 10 min, con Rápido unos 2.5 min; cada contador (50 o 22 kHz) alrededor de 1 min.
 
 ### Contar VUS (paso a paso)
 
 1. Abra **Analizar VUS** y agregue las grabaciones con **Agregar carpeta...** (marque *incluir subcarpetas* si están en varias carpetas).
 2. Si el programa avisa que hay grabaciones que no están a 250 kHz, presione **Sí** para homogeneizarlas. Espere a que termine; el mensaje debajo de la lista debe quedar en verde. Si alguna queda con ✗, quítela de la lista con **Quitar seleccionadas**.
 3. En **2. Carpeta donde guardar los resultados**, presione **Escoger...**.
-4. En **3. Opciones** escoja **Solo contar VUS de 50 kHz** (o **Solo contar VUS de 22 kHz**) y **Anotaciones y resumen por grabación**. Deje *Analizar solo los primeros … minutos* en 0, o ponga el mismo número de minutos para todas las sesiones si quiere compararlas con la misma duración.
+4. En **3. Opciones** escoja **Contar VUS de 50 kHz**, **Contar VUS de 22 kHz** o **Contar VUS de 50 y de 22 kHz**, marque **Las grabaciones tienen burucha** si corresponde, y escoja **Anotaciones y resumen por grabación**. Deje *Analizar solo los primeros … minutos* en 0, o ponga el mismo número de minutos para todas las sesiones si quiere compararlas con la misma duración.
 5. Presione **Analizar** y, al terminar, **Abrir la carpeta de resultados**.
-6. Los conteos están en `call_counts.csv` (`call_counts_22kHz.csv` para las de 22 kHz): número de VUS, minutos analizados y **VUS por minuto** de cada grabación. Para revisar las detecciones, abra cada grabación en Raven con su tabla `<grabación>.Table.1.selections.txt` (`<grabación>.22kHz.Table.1.selections.txt`).
+6. Los conteos están en `call_counts.csv` (`call_counts_22kHz.csv` para las de 22 kHz; con las dos, también en `resumen_50_y_22kHz.csv`): número de VUS, minutos analizados y **VUS por minuto** de cada grabación. Para revisar las detecciones, abra cada grabación en Raven con su tabla `<grabación>.Table.1.selections.txt` (`<grabación>.22kHz.Table.1.selections.txt`).
 
-Con grabaciones que originalmente estaban por debajo de 230 kHz (por ejemplo, 192 kHz), "Solo contar VUS de 50 kHz" puede encontrar menos VUS (−14 % en la prueba de arriba). Si necesita conteos comparables, use **Detectar y clasificar** con el modelo **Preciso** y tome el total de `subtype_counts.csv`, que también trae VUS por minuto. No compare directamente conteos de grabaciones hechas a distintas frecuencias de muestreo.
+Con grabaciones que originalmente estaban por debajo de 230 kHz (por ejemplo, 192 kHz), "Contar VUS de 50 kHz" puede encontrar menos VUS (−14 % en la prueba de arriba). Si necesita conteos comparables, use **Clasificar VUS de 50 kHz** con el modelo **Preciso** y tome el total de `subtype_counts.csv`, que también trae VUS por minuto. No compare directamente conteos de grabaciones hechas a distintas frecuencias de muestreo.
 
 ## Resultados
 
@@ -132,9 +135,10 @@ Con grabaciones que originalmente estaban por debajo de 230 kHz (por ejemplo, 19
 | `all_calls.csv` | Todas las VUS de todas las grabaciones |
 | `subtype_counts.csv` | VUS de cada subtipo por grabación, total, minutos analizados y VUS por minuto (opción resumen) |
 | `subtype_proportions.csv` | Proporción de cada subtipo por grabación (opción resumen) |
-| `call_counts.csv` | VUS, minutos y VUS por minuto por grabación ("Solo contar VUS de 50 kHz" con resumen) |
-| `<grabación>.22kHz.Table.1.selections.txt`, `all_calls_22kHz.csv`, `call_counts_22kHz.csv` | Lo mismo para "Solo contar VUS de 22 kHz" (cajas de 15 a 35 kHz en Raven) |
-| `ADVERTENCIA_22kHz.txt` | Solo si se contaron VUS de 22 kHz en grabaciones con burucha: recuerda que esos conteos no son confiables |
+| `call_counts.csv` | VUS, minutos y VUS por minuto por grabación (contar VUS de 50 kHz, con resumen) |
+| `<grabación>.22kHz.Table.1.selections.txt`, `all_calls_22kHz.csv`, `call_counts_22kHz.csv` | Lo mismo para las VUS de 22 kHz (cajas de 15 a 35 kHz en Raven) |
+| `resumen_50_y_22kHz.csv` | Cuando se analizan las dos: VUS de 50 kHz y de 22 kHz, minutos y VUS por minuto de cada una, por grabación (con resumen) |
+| `ADVERTENCIA_22kHz.txt` | Solo si se contaron VUS de 22 kHz en grabaciones marcadas con burucha: recuerda que el desempeño con burucha es pobre |
 | `ajustes_de_formato.csv` | Grabaciones analizadas a partir de su copia a 250 kHz (con la ruta de la copia) y grabaciones de varios canales (se analizó el canal 1), si las hay |
 | `errors.csv` | Grabaciones que no se pudieron analizar y por qué (si las hay) |
 
@@ -152,7 +156,7 @@ Evaluado en 18 grabaciones de prueba independientes de C3188, que no se usaron p
 - Subtipo correcto en el 85 % de los casos (flat 81 %, trill 85 %, subtipos compuestos 29–77 %). Los subtipos compuestos poco frecuentes deben interpretarse con cautela.
 - Las proporciones de subtipos por grabación coinciden en un 96 % (mediana) con la clasificación manual.
 
-**Solo contar VUS de 50 kHz** (detector liviano; una llamada se cuenta como acierto si se solapa al menos 50 % con la anotada; las de 22 kHz no cuentan):
+**Contar VUS de 50 kHz** (detector liviano; una llamada se cuenta como acierto si se solapa al menos 50 % con la anotada; las de 22 kHz no cuentan):
 
 | Grabaciones de prueba | Detecta | Detecciones reales | F1 |
 |---|---|---|---|
@@ -162,7 +166,7 @@ Evaluado en 18 grabaciones de prueba independientes de C3188, que no se usaron p
 
 En las grabaciones sin burucha casi todas las detecciones de más están en dos grabaciones, posiblemente con llamadas que no se anotaron.
 
-**Solo contar VUS de 22 kHz** (detector liviano entrenado solo con las llamadas de 22 kHz del proyecto anterior; C3188 no tiene llamadas de 22 kHz anotadas):
+**Contar VUS de 22 kHz** (detector liviano entrenado solo con las llamadas de 22 kHz del proyecto anterior; C3188 no tiene llamadas de 22 kHz anotadas):
 
 | Grabaciones de prueba | Detecta | Detecciones reales | F1 |
 |---|---|---|---|
@@ -178,8 +182,8 @@ Los modelos están en `usvtools/dist/modelos_usv/` y se incluyen dentro del inst
 | Archivos | Modelo |
 |---|---|
 | `full{0-3}_det.pt`, `full{0-3}_sub.pt`, `full{0-3}_call.pt` | Ensamble de 4 juegos: detector de sub-unidades (CNN + GRU), CNN de sub-unidades y CNN de la llamada completa |
-| `detector_liviano_1.pt`, `detector_liviano_2.pt`, `detector_liviano.json` | Detector liviano de llamadas completas de 50 kHz (todo el espectrograma, 15–120 kHz) y sus umbrales, para "Solo contar VUS de 50 kHz". Es un solo modelo para grabaciones **con y sin burucha**: se entrenó con el set curado (C3188 y grabaciones del proyecto anterior en jaula con burucha y en campo abierto sin burucha), sin las llamadas de 22 kHz |
-| `contador_22khz_1.pt`, `contador_22khz_2.pt`, `contador_22khz.json` | Detector liviano de llamadas de 22 kHz (filtro 15–35 kHz) y sus umbrales, para "Solo contar VUS de 22 kHz"; entrenado con las llamadas de 22 kHz del proyecto anterior |
+| `detector_liviano_1.pt`, `detector_liviano_2.pt`, `detector_liviano.json` | Detector liviano de llamadas completas de 50 kHz (todo el espectrograma, 15–120 kHz) y sus umbrales, para contar VUS de 50 kHz. Es un solo modelo para grabaciones **con y sin burucha**: se entrenó con el set curado (C3188 y grabaciones del proyecto anterior en jaula con burucha y en campo abierto sin burucha), sin las llamadas de 22 kHz |
+| `contador_22khz_1.pt`, `contador_22khz_2.pt`, `contador_22khz.json` | Detector liviano de llamadas de 22 kHz (filtro 15–35 kHz) y sus umbrales, para contar VUS de 22 kHz; entrenado con las llamadas de 22 kHz del proyecto anterior |
 | `usvtools/inst/python/rule_lookup.json` | Reglas de secuencia de sub-unidades → subtipo |
 
 Los datos de entrenamiento curados (grabaciones de C3188 y del proyecto anterior, con y sin burucha) y todas las versiones de los modelos se documentan en el proyecto `rat_usv_training_data`.
@@ -191,8 +195,9 @@ El mismo motor está disponible en el paquete de R **usvtools** (carpeta `usvtoo
 ```r
 usvtools::usv_check_format("carpeta/con/grabaciones")   # frecuencia de cada grabación y si hay que homogeneizarla
 usvtools::usv_homogenize("carpeta/con/grabaciones")     # copias a 250 kHz en subcarpetas convertidas_250kHz
-usvtools::usv_detect("carpeta/con/grabaciones", "carpeta/resultados", summary = TRUE)
-usvtools::usv_detect("carpeta/con/grabaciones", "carpeta/resultados", call_type = "22", bedding = FALSE)  # VUS de 22 kHz
+usvtools::usv_detect("carpeta/con/grabaciones", "carpeta/resultados")   # clasificar VUS de 50 kHz
+usvtools::usv_detect("carpeta/con/grabaciones", "carpeta/resultados", analysis = "count50_22", bedding = FALSE)
+# analysis: "count50", "count22", "count50_22", "classify50" o "classify50_count22"; bedding = TRUE avisa del desempeño pobre de 22 kHz
 usvtools::usv_app()                                     # interfaz en el navegador (mismo flujo que el programa)
 ```
 

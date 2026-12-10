@@ -37,43 +37,39 @@ usv_homogenize <- function(files, recursive = FALSE, progress = NULL) {
   invisible(.usv_py()$homogenize(files = as.list(.usv_list(files, recursive)), channel = 1L, progress = progress))
 }
 
-#' Detect and classify 50-kHz USVs (or count 22-kHz USVs) in recordings
+#' Detect, count and classify rat USVs in recordings
 #'
-#' Applies the detection and classification models to each recording (wav, flac or aiff at 250 kHz) and writes,
-#' in \code{out_dir}, one Raven selection table per recording (\code{<name>.Table.1.selections.txt},
-#' one row per USV with its subtype; only the header if there are no USVs) and \code{all_calls.csv}.
-#' If \code{summary = TRUE} it also writes \code{subtype_counts.csv} and \code{subtype_proportions.csv}
-#' (number and proportion of USVs of each subtype per recording).
+#' Applies the models to each recording (wav, flac or aiff at 250 kHz) and writes the results in \code{out_dir}:
+#' one Raven selection table per recording and analysis (one row per USV; only the header if there are none),
+#' \code{all_calls.csv} and, if \code{summary = TRUE}, the per-recording summary. 22-kHz outputs carry the suffix 22kHz
+#' (\code{<name>.22kHz.Table.1.selections.txt}, \code{all_calls_22kHz.csv}, \code{call_counts_22kHz.csv}).
 #' Only recordings at 250 kHz are analyzed: if any recording is at another sampling rate, nothing is analyzed and
 #' you are asked to run \code{usv_homogenize()} first (copies already made by it are used automatically).
 #' In recordings with several channels the first channel is analyzed.
 #'
 #' @param files paths of the recordings, or a folder.
 #' @param out_dir output folder.
-#' @param summary logical; also write the per-recording summary (calls per subtype, calls per minute).
-#' @param classify logical; FALSE = detection only (fast light detector of whole calls, no subtypes;
-#'   the summary is then call_counts.csv).
-#' @param call_type "50" (default) or "22": with "22", count 22-kHz calls (light detector of 22-kHz calls; detection only,
-#'   \code{classify} is ignored). Its outputs get the suffix 22kHz (\code{<name>.22kHz.Table.1.selections.txt},
-#'   \code{all_calls_22kHz.csv}, \code{call_counts_22kHz.csv}), so they can go to the same folder as the 50-kHz results.
-#' @param bedding logical; whether the recordings have bedding. The 22-kHz counter was validated only on recordings
-#'   without bedding (F1 = 0.85; 0.27 with bedding): with \code{call_type = "22"} and \code{bedding = TRUE} a warning is
-#'   given and also written to \code{ADVERTENCIA_22kHz.txt}. Not used for 50-kHz calls.
-#' @param mode "accurate" (ensemble of all models, best performance) or "fast" (one model, about 4 times faster).
+#' @param analysis one of \code{"classify50"} (detect 50-kHz USVs and classify them into subtypes; summary
+#'   \code{subtype_counts.csv} and \code{subtype_proportions.csv}), \code{"count50"} (count 50-kHz USVs with the fast light
+#'   detector; \code{call_counts.csv}), \code{"count22"} (count 22-kHz USVs; \code{call_counts_22kHz.csv}),
+#'   \code{"count50_22"} (count both) or \code{"classify50_count22"} (classify 50-kHz USVs and count 22-kHz USVs). When both
+#'   call types are analyzed, \code{resumen_50_y_22kHz.csv} gives the 50- and 22-kHz USVs per recording and per minute.
+#' @param bedding logical; whether the recordings have bedding. The 22-kHz counter performs poorly with bedding (validated
+#'   only without bedding: F1 = 0.85; 0.27 with bedding): with a 22-kHz analysis and \code{bedding = TRUE} a warning is
+#'   given and also written to \code{ADVERTENCIA_22kHz.txt}.
+#' @param summary logical; also write the per-recording summary (calls per minute and, when classifying, per subtype).
+#' @param mode classification model: "accurate" (ensemble of all models, best performance) or "fast" (one model, about
+#'   4 times faster). Not used for counting.
 #' @param recursive logical; when \code{files} is a folder, include its subfolders.
 #' @param max_minutes analyze only the first minutes of each recording (NULL = whole recording).
 #' @param progress optional function(i, n, message) called to report progress.
-#' @return invisibly, a list with the output paths, the number of recordings analyzed and any errors.
+#' @return invisibly, a list with the result of each analysis step (\code{stages}), the number of recordings analyzed,
+#'   any errors, the bedding warning (if any) and the path of the main summary (\code{counts}).
 #' @export
-usv_detect <- function(files, out_dir, summary = TRUE, classify = TRUE, call_type = c("50", "22"), bedding = NA,
-                       mode = c("accurate", "fast"), recursive = FALSE, max_minutes = NULL, progress = NULL) {
-  mode <- match.arg(mode); call_type <- match.arg(as.character(call_type), c("50", "22"))
-  if (call_type == "22") {
-    classify <- FALSE
-    if (isTRUE(bedding)) warning("el contador de VUS de 22 kHz solo se validó en grabaciones sin burucha (F1 = 0.85; con burucha 0.27): ",
-                                 "los conteos en grabaciones con burucha no son confiables, revise las detecciones en Raven.", call. = FALSE)
-    else if (is.na(bedding)) message("Nota: el contador de VUS de 22 kHz solo se validó en grabaciones sin burucha (indique bedding = TRUE/FALSE).")
-  }
+usv_detect <- function(files, out_dir, analysis = c("classify50", "count50", "count22", "count50_22", "classify50_count22"),
+                       bedding = FALSE, summary = TRUE, mode = c("accurate", "fast"), recursive = FALSE, max_minutes = NULL,
+                       progress = NULL) {
+  analysis <- match.arg(analysis); mode <- match.arg(mode)
   chk <- usv_check_format(files, recursive)
   bad <- chk[chk$estado == "no_se_puede", ]; conv <- chk[chk$estado == "convertir", ]
   if (nrow(bad)) stop(sprintf("%d grabaciones no se pueden analizar (quítelas):\n%s", nrow(bad),
@@ -82,17 +78,20 @@ usv_detect <- function(files, out_dir, summary = TRUE, classify = TRUE, call_typ
                                       "homogeneícelas primero con usv_homogenize() (guarda copias a 250 kHz en subcarpetas ",
                                       "convertidas_250kHz; los originales no se modifican)."),
                                nrow(conv), nrow(chk), paste(utils::head(basename(conv$original), 5), collapse = ", ")), call. = FALSE)
+  if (isTRUE(bedding) && grepl("22", analysis))
+    warning("precaución: el contador de VUS de 22 kHz tiene un desempeño pobre en grabaciones con burucha (solo se validó sin ",
+            "burucha: F1 = 0.85; con burucha 0.27). Esos conteos no son confiables: revise las detecciones en Raven.", call. = FALSE)
   dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
   if (is.null(progress)) progress <- function(i, n, msg) message(msg)
   chk <- chk[order(chk$original == chk$analizar), ]        # an original and its 250-kHz copy both given -> analyzed once,
   keep <- !duplicated(chk$analizar)                       # named after the original
   # outputs are named after the originals
-  res <- .usv_py()$run(files = as.list(chk$analizar[keep]), originals = as.list(chk$original[keep]),
-                       out_dir = normalizePath(out_dir, winslash = "/"), model_dir = usv_models_dir(),
-                       summary = summary, combined = TRUE, classify = classify, call_type = call_type,
-                       bedding = isTRUE(bedding), n_models = if (mode == "fast") 1L else NULL,
-                       max_seconds = if (!is.null(max_minutes) && max_minutes > 0) max_minutes * 60 else NULL,
-                       resample = FALSE, channel = 1L, progress = progress)
+  res <- .usv_py()$analyze(files = as.list(chk$analizar[keep]), originals = as.list(chk$original[keep]),
+                           out_dir = normalizePath(out_dir, winslash = "/"), model_dir = usv_models_dir(),
+                           analysis = analysis, bedding = isTRUE(bedding), summary = summary,
+                           n_models = if (mode == "fast") 1L else NULL,
+                           max_seconds = if (!is.null(max_minutes) && max_minutes > 0) max_minutes * 60 else NULL,
+                           channel = 1L, progress = progress)
   invisible(res)
 }
 
