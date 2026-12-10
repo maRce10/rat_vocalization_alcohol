@@ -177,7 +177,8 @@ ul.task-list li input[type="checkbox"] {
 <div>
 <p></p><figure class="figure"><p></p>
 <div>
-<pre class="mermaid mermaid-js">flowchart LR
+<pre class="mermaid mermaid-js">%%{init: {'flowchart': {'wrappingWidth': 700}}}%%
+flowchart LR
   A["Recordings&lt;br/&gt;(250 kHz)"] --&gt; B["People mark&lt;br/&gt;every call"]
   B --&gt; C["Quality control&lt;br/&gt;and curation"]
   C --&gt; D["Split by recording:&lt;br/&gt;training / test"]
@@ -201,7 +202,8 @@ ul.task-list li input[type="checkbox"] {
 <div>
 <p></p><figure class="figure"><p></p>
 <div>
-<pre class="mermaid mermaid-js">flowchart TD
+<pre class="mermaid mermaid-js">%%{init: {'flowchart': {'wrappingWidth': 700}}}%%
+flowchart TD
   S["Spectrogram"] --&gt; C50["&lt;b&gt;50-kHz counter&lt;/b&gt;&lt;br/&gt;finds whole calls"]
   S --&gt; C22["&lt;b&gt;22-kHz counter&lt;/b&gt;&lt;br/&gt;looks only at 15–35 kHz"]
   S --&gt; CL["&lt;b&gt;Classifier&lt;/b&gt;&lt;br/&gt;finds pieces → calls → subtypes"]
@@ -243,7 +245,8 @@ ul.task-list li input[type="checkbox"] {
 <div>
 <p></p><figure class="figure"><p></p>
 <div>
-<pre class="mermaid mermaid-js">flowchart LR
+<pre class="mermaid mermaid-js">%%{init: {'flowchart': {'wrappingWidth': 700}}}%%
+flowchart LR
   S["Spectrogram"] --&gt; D["&lt;b&gt;Piece detector&lt;/b&gt;&lt;br/&gt;finds each piece and&lt;br/&gt;its type (flat / trill / complex)"]
   D --&gt; J["Pieces less than 5 ms&lt;br/&gt;apart → one call"]
   J --&gt; P["&lt;b&gt;Piece classifier&lt;/b&gt;&lt;br/&gt;looks again at each piece"]

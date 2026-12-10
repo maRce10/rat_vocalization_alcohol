@@ -203,7 +203,8 @@ Looking for the program?
 <div>
 <p></p><figure class="figure"><p></p>
 <div>
-<pre class="mermaid mermaid-js">flowchart LR
+<pre class="mermaid mermaid-js">%%{init: {'flowchart': {'wrappingWidth': 700}}}%%
+flowchart LR
   A["&lt;b&gt;Recordings&lt;/b&gt;&lt;br/&gt;annotated call&lt;br/&gt;by call"] --&gt; B["&lt;b&gt;Training&lt;/b&gt;&lt;br/&gt;of candidate models"]
   B --&gt; C["&lt;b&gt;Comparison&lt;/b&gt;&lt;br/&gt;on recordings not&lt;br/&gt;used for training"]
   C -- "improve and repeat" --&gt; B
