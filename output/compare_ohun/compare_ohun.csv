@@ -1,0 +1,27 @@
+set,call_type,model,criterion,n_recordings,minutes,annotated,detected,matched,recall,precision,f1
+no_bedding,50 kHz,new counter (installed),IoU >= 0.5,4,97.2,1166,1507,1047,0.898,0.695,0.783
+no_bedding,50 kHz,new counter (installed),any overlap,4,97.2,1166,1507,1127,0.967,0.748,0.843
+no_bedding,50 kHz,ohun (energy detector + random forest),IoU >= 0.5,4,97.2,1166,1003,646,0.554,0.644,0.596
+no_bedding,50 kHz,ohun (energy detector + random forest),any overlap,4,97.2,1166,1003,858,0.736,0.855,0.791
+no_bedding,50 kHz,"ohun, detections < 5 ms apart joined",IoU >= 0.5,4,97.2,1166,1003,646,0.554,0.644,0.596
+no_bedding,50 kHz,"ohun, detections < 5 ms apart joined",any overlap,4,97.2,1166,1003,858,0.736,0.855,0.791
+no_bedding,22 kHz,new counter (installed),IoU >= 0.5,4,97.2,46,53,42,0.913,0.792,0.848
+no_bedding,22 kHz,new counter (installed),any overlap,4,97.2,46,53,42,0.913,0.792,0.848
+no_bedding,22 kHz,ohun (energy detector + random forest),IoU >= 0.5,4,97.2,46,48,42,0.913,0.875,0.894
+no_bedding,22 kHz,ohun (energy detector + random forest),any overlap,4,97.2,46,48,45,0.978,0.938,0.957
+no_bedding,22 kHz,"ohun, detections < 5 ms apart joined",IoU >= 0.5,4,97.2,46,48,42,0.913,0.875,0.894
+no_bedding,22 kHz,"ohun, detections < 5 ms apart joined",any overlap,4,97.2,46,48,45,0.978,0.938,0.957
+bedding,50 kHz,new counter (installed),IoU >= 0.5,11,56.6,1048,1116,977,0.932,0.875,0.903
+bedding,50 kHz,new counter (installed),any overlap,11,56.6,1048,1116,997,0.951,0.893,0.921
+bedding,50 kHz,ohun (energy detector + random forest),IoU >= 0.5,11,56.6,1048,870,450,0.429,0.517,0.469
+bedding,50 kHz,ohun (energy detector + random forest),any overlap,11,56.6,1048,870,755,0.72,0.868,0.787
+bedding,50 kHz,"ohun, detections < 5 ms apart joined",IoU >= 0.5,11,56.6,1048,858,452,0.431,0.527,0.474
+bedding,50 kHz,"ohun, detections < 5 ms apart joined",any overlap,11,56.6,1048,858,752,0.718,0.876,0.789
+bedding,22 kHz,new counter (installed),IoU >= 0.5,11,56.6,14,8,3,0.214,0.375,0.273
+bedding,22 kHz,new counter (installed),any overlap,11,56.6,14,8,3,0.214,0.375,0.273
+bedding,22 kHz,ohun (energy detector + random forest),IoU >= 0.5,11,56.6,14,2,0,0.0,0.0,0.0
+bedding,22 kHz,ohun (energy detector + random forest),any overlap,11,56.6,14,2,1,0.071,0.5,0.125
+bedding,22 kHz,"ohun, detections < 5 ms apart joined",IoU >= 0.5,11,56.6,14,2,0,0.0,0.0,0.0
+bedding,22 kHz,"ohun, detections < 5 ms apart joined",any overlap,11,56.6,14,2,1,0.071,0.5,0.125
+bedding,22 kHz,ohun balanced random forest,IoU >= 0.5,11,56.6,14,9,0,0.0,0.0,0.0
+bedding,22 kHz,ohun balanced random forest,any overlap,11,56.6,14,9,0,0.0,0.0,0.0
