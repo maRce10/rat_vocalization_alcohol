@@ -1,0 +1,4 @@
+model,recall,precision,f1,count_ccc,cpu_s_per_15min_4threads
+light call detector,0.9181,0.8797,0.8985,0.9986,24.5771
+frame detector v2 (1 model),0.9432,0.8703,0.9053,0.9957,155.3711
+"frame detector, 4 train+val models",0.9358,0.9071,0.9212,0.9991,621.4845

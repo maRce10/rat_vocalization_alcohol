@@ -1,0 +1,1047 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.7.31">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>Model comparison – Rat vocalization models</title>
+<style>
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: min(4vw, 1.5em);}
+div.column{flex: auto; overflow-x: auto;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+</style>
+
+
+<script src="site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="site_libs/quarto-nav/headroom.min.js"></script>
+<script src="site_libs/clipboard/clipboard.min.js"></script>
+<script src="site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="site_libs/quarto-search/fuse.min.js"></script>
+<script src="site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="./">
+<script src="site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="site_libs/quarto-html/popper.min.js"></script>
+<script src="site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="site_libs/quarto-html/anchor.min.js"></script>
+<link href="site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="site_libs/quarto-html/quarto-syntax-highlighting-e1a5c8363afafaef2c763b6775fbf3ca.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="site_libs/bootstrap/bootstrap-99438a5844e2b950a3eaf58680f1a4d9.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "navbar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "end",
+  "type": "overlay",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+
+
+<link rel="stylesheet" href="styles.css">
+</head>
+
+<body class="nav-fixed quarto-light">
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+    <nav class="navbar navbar-expand-lg " data-bs-theme="dark">
+      <div class="navbar-container container-fluid">
+      <div class="navbar-brand-container mx-auto">
+    <a class="navbar-brand" href="./index.html">
+    <span class="navbar-title">Rat vocalization models</span>
+    </a>
+  </div>
+            <div id="quarto-search" class="" title="Search"></div>
+          <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" role="menu" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+  <span class="navbar-toggler-icon"></span>
+</button>
+          <div class="collapse navbar-collapse" id="navbarCollapse">
+            <ul class="navbar-nav navbar-nav-scroll me-auto">
+  <li class="nav-item">
+    <a class="nav-link" href="./index.html"> 
+<span class="menu-text">Home</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="./data.html"> 
+<span class="menu-text">Recordings</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="./training.html"> 
+<span class="menu-text">Training</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link active" href="./comparison.html" aria-current="page"> 
+<span class="menu-text">Model comparison</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="https://marce10.github.io/SqueakID/"> 
+<span class="menu-text">SqueakID (software)</span></a>
+  </li>  
+</ul>
+            <ul class="navbar-nav navbar-nav-scroll ms-auto">
+  <li class="nav-item compact">
+    <a class="nav-link" href="https://github.com/maRce10/rat_vocalization_alcohol"> <i class="bi bi-github" role="img" aria-label="GitHub repository">
+</i> 
+<span class="menu-text"></span></a>
+  </li>  
+</ul>
+          </div> <!-- /navcollapse -->
+            <div class="quarto-navbar-tools">
+</div>
+      </div> <!-- /container-fluid -->
+    </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article page-navbar">
+<!-- sidebar -->
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">On this page</h2>
+   
+  <ul>
+  <li><a href="#how-versions-were-compared" id="toc-how-versions-were-compared" class="nav-link active" data-scroll-target="#how-versions-were-compared">How versions were compared</a></li>
+  <li><a href="#giving-a-subtype-to-calls-marked-by-people" id="toc-giving-a-subtype-to-calls-marked-by-people" class="nav-link" data-scroll-target="#giving-a-subtype-to-calls-marked-by-people">Giving a subtype to calls marked by people</a></li>
+  <li><a href="#finding-the-calls-and-giving-the-subtype" id="toc-finding-the-calls-and-giving-the-subtype" class="nav-link" data-scroll-target="#finding-the-calls-and-giving-the-subtype">Finding the calls and giving the subtype</a>
+  <ul class="collapse">
+  <li><a href="#one-copy-or-four" id="toc-one-copy-or-four" class="nav-link" data-scroll-target="#one-copy-or-four">One copy or four</a></li>
+  </ul></li>
+  <li><a href="#counting-without-subtypes" id="toc-counting-without-subtypes" class="nav-link" data-scroll-target="#counting-without-subtypes">Counting without subtypes</a>
+  <ul class="collapse">
+  <li><a href="#which-recordings-to-learn-from" id="toc-which-recordings-to-learn-from" class="nav-link" data-scroll-target="#which-recordings-to-learn-from">Which recordings to learn from</a></li>
+  <li><a href="#khz-calls" id="toc-khz-calls" class="nav-link" data-scroll-target="#khz-calls">50-kHz calls</a></li>
+  <li><a href="#khz-calls-1" id="toc-khz-calls-1" class="nav-link" data-scroll-target="#khz-calls-1">22-kHz calls</a></li>
+  </ul></li>
+  <li><a href="#removing-false-detections" id="toc-removing-false-detections" class="nav-link" data-scroll-target="#removing-false-detections">Removing false detections</a></li>
+  <li><a href="#comparison-with-an-earlier-tool" id="toc-comparison-with-an-earlier-tool" class="nav-link" data-scroll-target="#comparison-with-an-earlier-tool">Comparison with an earlier tool</a></li>
+  <li><a href="#what-is-still-missing" id="toc-what-is-still-missing" class="nav-link" data-scroll-target="#what-is-still-missing">What is still missing</a></li>
+  </ul>
+</nav>
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content">
+
+<header id="title-block-header" class="quarto-title-block default">
+<div class="quarto-title">
+<h1 class="title">Model comparison</h1>
+<p class="subtitle lead">The versions that were tried, and what each one showed</p>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<section id="how-versions-were-compared" class="level2">
+<h2 class="anchored" data-anchor-id="how-versions-were-compared">How versions were compared</h2>
+<p>All versions were run on the same <a href="./data.html#training-and-test-recordings">test recordings</a>: 18 with bedding from set 1, 11 with bedding from set 2, and 4 without bedding. The two bedding sets are shown separately here, because a central question was whether a model works on recordings unlike the ones it learned from.</p>
+<p>A detection is correct when it overlaps a call marked by a person by at least half of their combined duration. <strong>Recall</strong> is the share of the real calls that were found, <strong>precision</strong> the share of the detections that are real calls, and <strong>F1</strong> combines both (1 = perfect).</p>
+<div class="callout callout-style-default callout-important callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+How to read small differences
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>The test recordings were never used to train a model, but they were used many times to choose between versions. The scores of the chosen versions may therefore be slightly optimistic, and differences of about 0.01 should not be taken as real improvements. Recordings from new studies would give the fairest measure.</p>
+</div>
+</div>
+</section>
+<section id="giving-a-subtype-to-calls-marked-by-people" class="level2">
+<h2 class="anchored" data-anchor-id="giving-a-subtype-to-calls-marked-by-people">Giving a subtype to calls marked by people</h2>
+<p>The first question was how to recognize the subtype when the limits of the call are already known. Here calls were split at random between training and test, so calls of the same recording are in both groups. These scores are <strong>higher than what can be expected on new recordings</strong>, and should only be compared with each other.</p>
+<div class="cell">
+<div class="cell-output-display">
+<table class="caption-top table table-sm table-striped small">
+<colgroup>
+<col style="width: 51%">
+<col style="width: 18%">
+<col style="width: 23%">
+<col style="width: 6%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">Approach</th>
+<th style="text-align: right;">Subtype accuracy</th>
+<th style="text-align: right;">Average over subtypes</th>
+<th style="text-align: right;">Kappa</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">Bird-sound model (Perch) + logistic regression</td>
+<td style="text-align: right;">78 %</td>
+<td style="text-align: right;">60 %</td>
+<td style="text-align: right;">0.70</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Acoustic measurements + random forest</td>
+<td style="text-align: right;">79 %</td>
+<td style="text-align: right;">62 %</td>
+<td style="text-align: right;">0.71</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Two steps, pieces classified by random forest</td>
+<td style="text-align: right;">81 %</td>
+<td style="text-align: right;">69 %</td>
+<td style="text-align: right;">0.74</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Two steps, pieces classified by image network</td>
+<td style="text-align: right;">87 %</td>
+<td style="text-align: right;">79 %</td>
+<td style="text-align: right;">0.82</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+<ul>
+<li>A large model trained mostly on bird sounds (with the calls slowed down to fit its range) did no better than simple acoustic measurements.</li>
+<li>Dividing the call into <strong>pieces</strong>, naming each piece and then reading the sequence gave better results.</li>
+<li>The largest step came from letting an <strong>image network</strong> look at the spectrogram of each piece. All later versions build on this.</li>
+</ul>
+</section>
+<section id="finding-the-calls-and-giving-the-subtype" class="level2">
+<h2 class="anchored" data-anchor-id="finding-the-calls-and-giving-the-subtype">Finding the calls and giving the subtype</h2>
+<p>Next, the models had to work on <strong>whole recordings</strong>: find the calls, divide them into pieces and give a subtype. These versions were tested on the 18 recordings of bedding set 1, the only test recordings with subtypes.</p>
+<div class="cell">
+<div class="cell-output-display">
+<table class="caption-top table table-sm table-striped small">
+<colgroup>
+<col style="width: 44%">
+<col style="width: 6%">
+<col style="width: 9%">
+<col style="width: 16%">
+<col style="width: 5%">
+<col style="width: 17%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">Version</th>
+<th style="text-align: right;">Recall</th>
+<th style="text-align: right;">Precision</th>
+<th style="text-align: right;">Subtype accuracy</th>
+<th style="text-align: right;">Kappa</th>
+<th style="text-align: right;">Found and correct</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">Piece detector alone</td>
+<td style="text-align: right;">94 %</td>
+<td style="text-align: right;">87 %</td>
+<td style="text-align: right;">77 %</td>
+<td style="text-align: right;">0.67</td>
+<td style="text-align: right;">73 %</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">+ image network for the pieces</td>
+<td style="text-align: right;">94 %</td>
+<td style="text-align: right;">87 %</td>
+<td style="text-align: right;">80 %</td>
+<td style="text-align: right;">0.71</td>
+<td style="text-align: right;">75 %</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">+ image network for the whole call</td>
+<td style="text-align: right;">94 %</td>
+<td style="text-align: right;">87 %</td>
+<td style="text-align: right;">81 %</td>
+<td style="text-align: right;">0.73</td>
+<td style="text-align: right;">77 %</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Box detector (YOLO) for the pieces</td>
+<td style="text-align: right;">94 %</td>
+<td style="text-align: right;">87 %</td>
+<td style="text-align: right;">78 %</td>
+<td style="text-align: right;">0.68</td>
+<td style="text-align: right;">74 %</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Combination by gradient boosting, 4 copies</td>
+<td style="text-align: right;">94 %</td>
+<td style="text-align: right;">90 %</td>
+<td style="text-align: right;">83 %</td>
+<td style="text-align: right;">0.74</td>
+<td style="text-align: right;">78 %</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">4 copies, all training recordings</td>
+<td style="text-align: right;">94 %</td>
+<td style="text-align: right;">91 %</td>
+<td style="text-align: right;">84 %</td>
+<td style="text-align: right;">0.77</td>
+<td style="text-align: right;">79 %</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">1 copy, all training recordings (in SqueakID)</td>
+<td style="text-align: right;">93 %</td>
+<td style="text-align: right;">89 %</td>
+<td style="text-align: right;">83 %</td>
+<td style="text-align: right;">0.75</td>
+<td style="text-align: right;">77 %</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+<p><em>Subtype accuracy</em> refers to the calls that were found; <em>found and correct</em> refers to all the real calls.</p>
+<ul>
+<li><strong>First attempt.</strong> The first detector also learned from recordings that were thought to have no calls. They did have calls that nobody had marked, so the model was taught to ignore real calls. Those recordings were removed, and every version in the table was trained without them.</li>
+<li>Each extra look at the spectrogram helped: first at the <strong>pieces</strong>, then at the <strong>whole call</strong>.</li>
+<li>A detector that draws <strong>boxes</strong> around the pieces (YOLO) and a more elaborate way of <strong>combining</strong> the models (gradient boosting) were no better than the simple combination, so they were dropped.</li>
+</ul>
+<section id="one-copy-or-four" class="level3">
+<h3 class="anchored" data-anchor-id="one-copy-or-four">One copy or four</h3>
+<p>Averaging four copies of the models gave a subtype accuracy of 84 %, against 83 % with one copy, but took about four times longer. SqueakID uses one copy.</p>
+</section>
+</section>
+<section id="counting-without-subtypes" class="level2">
+<h2 class="anchored" data-anchor-id="counting-without-subtypes">Counting without subtypes</h2>
+<p>Many studies only need the number of calls. A small network that finds whole calls, without dividing them into pieces, is almost as good as the detector of pieces and much faster:</p>
+<div class="cell">
+<div class="cell-output-display">
+<table class="caption-top table table-sm table-striped small">
+<caption>First version of the counter, on bedding set 1, with 4 processor threads.</caption>
+<colgroup>
+<col style="width: 33%">
+<col style="width: 8%">
+<col style="width: 12%">
+<col style="width: 6%">
+<col style="width: 39%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">Model</th>
+<th style="text-align: right;">Recall</th>
+<th style="text-align: right;">Precision</th>
+<th style="text-align: right;">F1</th>
+<th style="text-align: right;">Seconds per 15-minute recording</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">Whole-call counter (small)</td>
+<td style="text-align: right;">92 %</td>
+<td style="text-align: right;">88 %</td>
+<td style="text-align: right;">0.90</td>
+<td style="text-align: right;">25</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Detector of pieces (large)</td>
+<td style="text-align: right;">94 %</td>
+<td style="text-align: right;">87 %</td>
+<td style="text-align: right;">0.91</td>
+<td style="text-align: right;">155</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+<section id="which-recordings-to-learn-from" class="level3">
+<h3 class="anchored" data-anchor-id="which-recordings-to-learn-from">Which recordings to learn from</h3>
+<p>The same counter was trained with three collections of recordings.</p>
+<div class="cell">
+<div class="cell-output-display">
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="comparison_files/figure-html/unnamed-chunk-4-1.png" class="img-fluid figure-img" width="2400"></p>
+<figcaption>F1 of the counter in each group of test recordings, according to the recordings used to train it.</figcaption>
+</figure>
+</div>
+</div>
+</div>
+<p>A counter trained only with set 1 worked very well on set 1, but found only 69 % of the calls in set 2, although both have bedding. With recordings of every kind it found 90 %, without losing quality in set 1. One model for all conditions was as good as a specialized one.</p>
+</section>
+<section id="khz-calls" class="level3">
+<h3 class="anchored" data-anchor-id="khz-calls">50-kHz calls</h3>
+<p>The older annotations mixed 22-kHz and 50-kHz calls. We separated them and trained the counter again only with 50-kHz calls. We also tried showing it only the band where these calls occur (30–115 kHz).</p>
+<div class="cell">
+<div class="cell-output-display">
+<table class="caption-top table table-sm table-striped small">
+<caption>F1 in each group of test recordings.</caption>
+<colgroup>
+<col style="width: 55%">
+<col style="width: 16%">
+<col style="width: 16%">
+<col style="width: 11%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">Version</th>
+<th style="text-align: right;">Bedding, set 1</th>
+<th style="text-align: right;">Bedding, set 2</th>
+<th style="text-align: right;">No bedding</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">Trained with 22-kHz calls mixed in</td>
+<td style="text-align: right;">0.92</td>
+<td style="text-align: right;">0.88</td>
+<td style="text-align: right;">0.78</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">50-kHz calls only, 30–115 kHz band</td>
+<td style="text-align: right;">0.92</td>
+<td style="text-align: right;">0.89</td>
+<td style="text-align: right;">0.76</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">50-kHz calls only, whole spectrogram (in SqueakID)</td>
+<td style="text-align: right;">0.92</td>
+<td style="text-align: right;">0.90</td>
+<td style="text-align: right;">0.78</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+<p>The differences are small. The version that sees the whole spectrogram was equal or slightly better in the three groups.</p>
+</section>
+<section id="khz-calls-1" class="level3">
+<h3 class="anchored" data-anchor-id="khz-calls-1">22-kHz calls</h3>
+<div class="cell">
+<div class="cell-output-display">
+<table class="caption-top table table-sm table-striped small">
+<colgroup>
+<col style="width: 43%">
+<col style="width: 23%">
+<col style="width: 10%">
+<col style="width: 14%">
+<col style="width: 7%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">Version</th>
+<th style="text-align: left;">Test recordings</th>
+<th style="text-align: right;">Recall</th>
+<th style="text-align: right;">Precision</th>
+<th style="text-align: right;">F1</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">Whole spectrogram</td>
+<td style="text-align: left;">No bedding</td>
+<td style="text-align: right;">89 %</td>
+<td style="text-align: right;">73 %</td>
+<td style="text-align: right;">0.80</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Whole spectrogram</td>
+<td style="text-align: left;">Bedding, set 2</td>
+<td style="text-align: right;">21 %</td>
+<td style="text-align: right;">38 %</td>
+<td style="text-align: right;">0.27</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">15–35 kHz band (in SqueakID)</td>
+<td style="text-align: left;">No bedding</td>
+<td style="text-align: right;">91 %</td>
+<td style="text-align: right;">79 %</td>
+<td style="text-align: right;">0.85</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">15–35 kHz band (in SqueakID)</td>
+<td style="text-align: left;">Bedding, set 2</td>
+<td style="text-align: right;">21 %</td>
+<td style="text-align: right;">38 %</td>
+<td style="text-align: right;">0.27</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+<p>For 22-kHz calls, hiding the rest of the spectrogram helped without bedding. <strong>With bedding neither version works</strong>: there were only 51 calls to learn from and 14 to test, and they are shorter than those recorded without bedding.</p>
+</section>
+</section>
+<section id="removing-false-detections" class="level2">
+<h2 class="anchored" data-anchor-id="removing-false-detections">Removing false detections</h2>
+<p>A second model can check each detection and remove the doubtful ones. The usual approach in earlier tools is a <em>random forest</em>. We compared several options for the 50-kHz counter. To train them with realistic mistakes, the counter was trained again four times, each time leaving out some recordings, and run on the ones left out.</p>
+<div class="cell">
+<div class="cell-output-display">
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="comparison_files/figure-html/unnamed-chunk-7-1.png" class="img-fluid figure-img" width="2550"></p>
+<figcaption>F1 of the 50-kHz counter with each way of removing false detections.</figcaption>
+</figure>
+</div>
+</div>
+</div>
+<ul>
+<li><strong>With bedding</strong> no filter was clearly better than simply requiring a minimum confidence, so that is what is used.</li>
+<li><strong>Without bedding</strong> all the filters helped, by similar amounts.</li>
+<li>We chose the last option, a logistic regression that does not use bedding as a measurement. It gains a little less, but it is the safest if a user describes the recording conditions wrongly.</li>
+</ul>
+<p>For 22-kHz calls the filters did not give a clear improvement, so they are not used.</p>
+</section>
+<section id="comparison-with-an-earlier-tool" class="level2">
+<h2 class="anchored" data-anchor-id="comparison-with-an-earlier-tool">Comparison with an earlier tool</h2>
+<p>Before this work, calls were found with a detector based on <strong>sound energy</strong> followed by a random forest. Both tools were run on the same recordings, and compared with the same annotations. The neural-network counter appears here without the filter described above.</p>
+<div class="cell">
+<div class="cell-output-display">
+<table class="caption-top table table-sm table-striped small">
+<colgroup>
+<col style="width: 7%">
+<col style="width: 17%">
+<col style="width: 34%">
+<col style="width: 7%">
+<col style="width: 10%">
+<col style="width: 5%">
+<col style="width: 17%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">Calls</th>
+<th style="text-align: left;">Test recordings</th>
+<th style="text-align: left;">Tool</th>
+<th style="text-align: right;">Recall</th>
+<th style="text-align: right;">Precision</th>
+<th style="text-align: right;">F1</th>
+<th style="text-align: right;">F1, any overlap</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">50 kHz</td>
+<td style="text-align: left;">No bedding</td>
+<td style="text-align: left;">Neural-network counter</td>
+<td style="text-align: right;">90 %</td>
+<td style="text-align: right;">70 %</td>
+<td style="text-align: right;">0.78</td>
+<td style="text-align: right;">0.84</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">50 kHz</td>
+<td style="text-align: left;">No bedding</td>
+<td style="text-align: left;">Energy detector + random forest</td>
+<td style="text-align: right;">55 %</td>
+<td style="text-align: right;">64 %</td>
+<td style="text-align: right;">0.60</td>
+<td style="text-align: right;">0.79</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">22 kHz</td>
+<td style="text-align: left;">No bedding</td>
+<td style="text-align: left;">Neural-network counter</td>
+<td style="text-align: right;">91 %</td>
+<td style="text-align: right;">79 %</td>
+<td style="text-align: right;">0.85</td>
+<td style="text-align: right;">0.85</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">22 kHz</td>
+<td style="text-align: left;">No bedding</td>
+<td style="text-align: left;">Energy detector + random forest</td>
+<td style="text-align: right;">91 %</td>
+<td style="text-align: right;">88 %</td>
+<td style="text-align: right;">0.89</td>
+<td style="text-align: right;">0.96</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">50 kHz</td>
+<td style="text-align: left;">Bedding, set 2</td>
+<td style="text-align: left;">Neural-network counter</td>
+<td style="text-align: right;">93 %</td>
+<td style="text-align: right;">88 %</td>
+<td style="text-align: right;">0.90</td>
+<td style="text-align: right;">0.92</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">50 kHz</td>
+<td style="text-align: left;">Bedding, set 2</td>
+<td style="text-align: left;">Energy detector + random forest</td>
+<td style="text-align: right;">43 %</td>
+<td style="text-align: right;">52 %</td>
+<td style="text-align: right;">0.47</td>
+<td style="text-align: right;">0.79</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+<ul>
+<li>For <strong>50-kHz calls</strong> the counter was much better with the usual criterion. Part of the difference is in the limits of the calls: the energy detector often finds a call but marks its start and end less precisely. When any overlap is accepted the difference is smaller, but it remains.</li>
+<li>For <strong>22-kHz calls without bedding</strong> the earlier tool was slightly better. With only 46 test calls the two cannot be clearly told apart.</li>
+<li>Neither tool works for 22-kHz calls with bedding (not shown).</li>
+</ul>
+</section>
+<section id="what-is-still-missing" class="level2">
+<h2 class="anchored" data-anchor-id="what-is-still-missing">What is still missing</h2>
+<ul>
+<li><strong>22-kHz calls with bedding:</strong> more annotated recordings are needed.</li>
+<li><strong>Composite subtypes:</strong> <em>complex-flat</em> and <em>complex-trills</em> have few examples.</li>
+<li><strong>Recordings without bedding:</strong> only four are available for testing, and two of them may have calls that were not marked.</li>
+<li><strong>New studies:</strong> the final models should be tested on recordings from other laboratories and equipment.</li>
+</ul>
+<p>The performance of the final models, as used in the program, is on the <a href="https://marce10.github.io/SqueakID/performance.html">SqueakID site</a>.</p>
+
+
+</section>
+
+</main> <!-- /main -->
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+        const codeEl = trigger.previousElementSibling.cloneNode(true);
+        for (const childEl of codeEl.children) {
+          if (isCodeAnnotation(childEl)) {
+            childEl.remove();
+          }
+        }
+        return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp("https:\/\/marce10\.github\.io\/rat_vocalization_alcohol\/");
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+        }
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+</div> <!-- /content -->
+<footer class="footer">
+  <div class="nav-footer">
+    <div class="nav-footer-left">
+      &nbsp;
+    </div>   
+    <div class="nav-footer-center">
+<p>Centro de Investigación en Neurociencias, Universidad de Costa Rica</p>
+</div>
+    <div class="nav-footer-right">
+      &nbsp;
+    </div>
+  </div>
+</footer>
+
+
+
+
+</body></html>

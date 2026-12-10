@@ -1,0 +1,27 @@
+/* white navbar with a thin divider */
+.navbar {
+    background-color: #ffffff !important;
+    border-bottom: 1px solid #e5e5e5;
+}
+
+.navbar .navbar-title,
+.navbar .nav-link {
+    color: #408AB4 !important;
+}
+
+.navbar .nav-link.active,
+.navbar .nav-link:hover {
+    color: #2c6280 !important;
+}
+
+.figure-gallery img {
+    border: 1px solid #eeeeee;
+}
+
+/* download button for the installer (home page) */
+.download-btn { display: inline-block; padding: 0.7rem 1.4rem; border-radius: 6px; background: #408AB4; color: #fff !important;
+  font-weight: 600; text-decoration: none; margin: 0.4rem 0 1rem 0; }
+.download-btn:hover { background: #2c6280; }
+.hero { font-size: 1.12rem; line-height: 1.6; }
+.step-number { display: inline-block; width: 1.7rem; height: 1.7rem; line-height: 1.7rem; border-radius: 50%; background: #408AB4;
+  color: #fff; text-align: center; font-weight: 700; margin-right: 0.4rem; }

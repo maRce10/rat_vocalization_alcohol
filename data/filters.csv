@@ -1,0 +1,19 @@
+model,set,f1
+No filter,"Bedding, set 1",0.906
+Confidence threshold,"Bedding, set 1",0.921
+Random forest,"Bedding, set 1",0.9178
+Gradient boosting,"Bedding, set 1",0.9227
+Logistic regression,"Bedding, set 1",0.9179
+No filter,No bedding,0.7566
+Confidence threshold,No bedding,0.7834
+Random forest,No bedding,0.8357
+Gradient boosting,No bedding,0.8294
+Logistic regression,No bedding,0.8312
+No filter,"Bedding, set 2",0.8738
+Confidence threshold,"Bedding, set 2",0.903
+Random forest,"Bedding, set 2",0.9056
+Gradient boosting,"Bedding, set 2",0.9025
+Logistic regression,"Bedding, set 2",0.9
+"Logistic regression, bedding not used as a measurement","Bedding, set 1",0.913
+"Logistic regression, bedding not used as a measurement","Bedding, set 2",0.903
+"Logistic regression, bedding not used as a measurement",No bedding,0.816

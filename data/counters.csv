@@ -1,0 +1,23 @@
+model,set,recall,precision,f1,count_ccc,round
+Set 1 only,"Bedding, set 1",0.9215,0.9014,0.9114,0.9995,training recordings
+Set 1 only,No bedding,0.8168,0.664,0.7325,0.9388,training recordings
+Set 1 only,"Bedding, set 2",0.6874,0.7472,0.716,0.9903,training recordings
+Set 1 + no bedding,"Bedding, set 1",0.887,0.9207,0.9036,0.9989,training recordings
+Set 1 + no bedding,No bedding,0.8647,0.7072,0.778,0.9425,training recordings
+Set 1 + no bedding,"Bedding, set 2",0.6403,0.7889,0.7069,0.9713,training recordings
+Both bedding sets + no bedding,"Bedding, set 1",0.916,0.9211,0.9185,0.9995,training recordings
+Both bedding sets + no bedding,No bedding,0.8606,0.6963,0.7697,0.9417,training recordings
+Both bedding sets + no bedding,"Bedding, set 2",0.904,0.8362,0.8688,0.9937,training recordings
+Trained with 22-kHz calls mixed in,"Bedding, set 1",0.909,0.9264,0.9176,0.9992,50 kHz
+Trained with 22-kHz calls mixed in,No bedding,0.8731,0.7026,0.7786,0.9301,50 kHz
+Trained with 22-kHz calls mixed in,"Bedding, set 2",0.9122,0.8475,0.8787,0.9938,50 kHz
+"50-kHz calls only, 30–115 kHz band","Bedding, set 1",0.9243,0.9079,0.916,0.9995,50 kHz
+"50-kHz calls only, 30–115 kHz band",No bedding,0.8628,0.6858,0.7641,0.9211,50 kHz
+"50-kHz calls only, 30–115 kHz band","Bedding, set 2",0.9036,0.8818,0.8926,0.9958,50 kHz
+"50-kHz calls only, whole spectrogram (in SqueakID)","Bedding, set 1",0.9334,0.909,0.921,0.9995,50 kHz
+"50-kHz calls only, whole spectrogram (in SqueakID)",No bedding,0.8979,0.6948,0.7834,0.9178,50 kHz
+"50-kHz calls only, whole spectrogram (in SqueakID)","Bedding, set 2",0.9323,0.8754,0.903,0.9957,50 kHz
+Whole spectrogram,No bedding,0.8913,0.7321,0.8039,0.9402,22 kHz
+Whole spectrogram,"Bedding, set 2",0.2143,0.375,0.2727,0.4943,22 kHz
+15–35 kHz band (in SqueakID),No bedding,0.913,0.7925,0.8485,0.9655,22 kHz
+15–35 kHz band (in SqueakID),"Bedding, set 2",0.2143,0.375,0.2727,0.2577,22 kHz

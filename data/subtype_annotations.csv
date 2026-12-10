@@ -1,0 +1,9 @@
+subtype,test,train,val,total
+trill,1365,3130,213,4708
+flat,874,3236,203,4313
+complex,117,1100,19,1236
+step-trills trills,208,782,170,1160
+step-flat trills,136,549,78,763
+complex-trills,65,369,37,471
+step-flat,72,227,30,329
+complex-flat,31,157,9,197
