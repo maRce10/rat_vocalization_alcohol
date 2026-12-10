@@ -1,0 +1,65 @@
+---
+title: "Rat vocalization models"
+subtitle: "Research on automatic detection, counting and classification of rat ultrasonic vocalizations"
+---
+
+::: hero
+Rats communicate with **ultrasonic vocalizations**, calls too high-pitched for humans to hear. This site documents how we
+developed models that find these calls in recordings, count them and sort them into subtypes: the recordings they learned from,
+how they were trained, and every version that was compared.
+:::
+
+::: {.callout-tip}
+## Looking for the program?
+The final models are available in **SqueakID**, a free program for Windows with its own site:
+[installation, manual and performance](https://marce10.github.io/SqueakID/).
+:::
+
+![A few seconds of a recording: calls marked by a person (top) and found by the final models (bottom).](figures/example_50khz.png)
+
+## Why
+
+Marking every call of a recording by hand takes many hours, and recordings in studies of behaviour add up quickly. Rats also
+make different calls in different situations:
+
+- **50-kHz calls** are short and varied, and linked to positive or rewarding situations. Their shape defines **subtypes**
+  (*flat*, *trill*, *complex* and combinations of these).
+- **22-kHz calls** are longer and lower, and linked to aversive or alarming situations.
+
+We wanted models that answer two questions: **how many** calls of each kind are in a recording, and **which subtypes** the
+50-kHz calls are. They had to work in different recording conditions, including the noise of cage bedding.
+
+## How the work was done
+
+```{mermaid}
+flowchart LR
+  A["<b>Recordings</b><br/>annotated call<br/>by call"] --> B["<b>Training</b><br/>of candidate models"]
+  B --> C["<b>Comparison</b><br/>on recordings not<br/>used for training"]
+  C -- "improve and repeat" --> B
+  C --> D["<b>Final models</b><br/>in SqueakID"]
+```
+
+| Page | Content |
+|---|---|
+| [Recordings](data.qmd) | Recording conditions, how people annotated the calls, quality control, training and test recordings |
+| [Training](training.qmd) | How each model works and how it was trained |
+| [Model comparison](comparison.qmd) | All the versions that were tried, and what each one showed |
+
+## Main findings
+
+- **Looking at the whole picture of the sound works better than measuring it.** Networks that read the spectrogram found far more
+  50-kHz calls with correct limits than an earlier tool based on sound energy.
+- **The variety of the training recordings made the largest difference for counting.** A counter trained with one set of recordings
+  missed a third of the calls of another set. Adding recordings of every kind solved most of the problem.
+- **22-kHz calls need their own model**, and more examples with bedding. With only 65 annotated calls on bedding, no version
+  learned to find them reliably.
+- **The rare composite subtypes are still difficult.** Finding calls is close to a solved problem; naming the rare subtypes is not.
+
+## Code
+
+The training and evaluation scripts are in
+[scripts/detection](https://github.com/maRce10/rat_vocalization_alcohol/tree/master/scripts/detection). The detection engine and
+the final models are in the [SqueakID repository](https://github.com/maRce10/SqueakID).
+
+This research was done at the Centro de Investigación en Neurociencias (Neuroscience Research Center) of the Universidad de
+Costa Rica.

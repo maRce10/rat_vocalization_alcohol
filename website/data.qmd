@@ -1,0 +1,82 @@
+---
+title: "Recordings and annotations"
+subtitle: "What the models learned from"
+---
+
+```{r}
+library(knitr)
+ds <- read.csv("data/dataset_summary.csv"); sp <- read.csv("data/dataset_split.csv"); sa <- read.csv("data/subtype_annotations.csv")
+```
+
+## Two kinds of recordings
+
+All recordings were made with ultrasonic microphones at 250 kHz, in two kinds of environments:
+
+```{r}
+d <- ds; d$recording_sets <- NULL
+kable(d, col.names = c("Environment", "Recordings", "Hours", "50-kHz calls annotated", "22-kHz calls annotated"),
+      format.args = list(big.mark = ","))
+```
+
+- **Home cage with bedding**: rats in a cage with bedding (wood shavings) on the floor. This group pools two independent sets
+  of recordings, made in different years with different animals. In **set 1** (78 recordings, mostly about 15 minutes long)
+  every 50-kHz call was also labelled with its **subtype**. In **set 2** (43 recordings of about 5 minutes) the calls were marked
+  but not labelled.
+- **Open field without bedding**: rats in an open arena with a bare floor (12 recordings of 15 to 58 minutes). The floor is
+  quieter, but the recordings have other noises and different call rates.
+
+Combining environments matters: a model trained only on one kind of recording can fail on another (different background
+noise, different microphone distance, different call rates). The [model comparison](comparison.qmd#which-recordings-to-learn-from)
+shows how much this matters.
+
+### What a person annotates
+
+A trained observer looks at the recording as a **spectrogram** (below) and draws a box around each call, from its start to its
+end and from its lowest to its highest pitch. For set 1, each call was also divided into its **pieces** (sub-units:
+flat, trill or complex segments) and given a subtype. Calls of the same subtype can look different, and the borders between
+subtypes are not always sharp, which is why subtype classification is harder than counting.
+
+```{r}
+sa2 <- sa[, c("subtype", "total")]
+kable(sa2, col.names = c("Subtype", "Calls annotated"), format.args = list(big.mark = ","),
+      caption = "Annotated 50-kHz calls of each subtype (set 1, all recordings).")
+```
+
+### Quality control
+
+Before training, the annotations went through a curation step:
+
+1. **Only checked annotation sets were used.** Earlier, unchecked versions of the annotations were discarded.
+2. **Alignment check.** For every recording we checked that the boxes really sit on the calls: the sound energy inside the
+   boxes must be clearly higher than in the same boxes shifted half a second. Recordings that failed (the annotations were
+   shifted or belonged to another file) were removed, with their annotations.
+3. **Whole calls.** Boxes or pieces that overlap or are less than 5 ms apart were joined into one call. Counts always refer to
+   whole calls, with the same rule for all recordings and for the models.
+4. **22-kHz calls were separated.** In the older annotations 22-kHz calls were mixed with 50-kHz calls. A call was considered
+   22 kHz if its average peak pitch was between 20 and 30 kHz. These calls were used to train the 22-kHz counter and removed
+   from the 50-kHz training data.
+
+### Training and test recordings
+
+The recordings were split into a **training** set (used to teach the models) and a **test** set (kept aside and not used for
+training). The split is always by **whole recording**, never by call: calls of the same recording are similar to
+each other, so testing on other calls of a training recording would overestimate performance. Recordings made at the same time
+in neighbouring boxes were kept together.
+
+```{r}
+sp$set <- factor(sp$set, c("train", "test"), c("Training", "Test"))
+sp <- sp[order(sp$condition, sp$set), ]
+kable(sp, col.names = c("Environment", "Set", "Recordings", "Hours", "50-kHz calls", "22-kHz calls"),
+      row.names = FALSE, format.args = list(big.mark = ","))
+```
+
+## From sound to a picture
+
+The models do not listen to the sound directly: they look at a **spectrogram**, an image of the sound where the horizontal axis
+is time, the vertical axis is pitch (frequency) and darker means louder. Each column of the image is about 1 millisecond of sound.
+Only the band from 15 to 120 kHz is kept, which contains all rat calls. The background noise of each pitch is subtracted, so the
+image looks similar in quiet and noisy recordings.
+
+![Two and a half seconds of a recording as a spectrogram. Each dark trace is a 50-kHz call.](figures/spectrogram_only.png)
+
+![22-kHz calls last up to a few seconds and sit between 20 and 30 kHz, far below the short 50-kHz calls.](figures/example_22khz.png)

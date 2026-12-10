@@ -1,0 +1,47 @@
+project:
+  type: website
+  output-dir: _site
+  resources:
+    - data/*.csv
+
+execute:
+  echo: false
+  warning: false
+  message: false
+
+website:
+  title: "Rat vocalization models"
+  description: "Development of models to detect, count and classify rat ultrasonic vocalizations"
+  site-url: https://marce10.github.io/rat_vocalization_alcohol/
+  repo-url: https://github.com/maRce10/rat_vocalization_alcohol
+  page-navigation: true
+  navbar:
+    background: "#ffffff"
+    foreground: "#408AB4"
+    left:
+      - href: index.qmd
+        text: Home
+      - href: data.qmd
+        text: Recordings
+      - href: training.qmd
+        text: Training
+      - href: comparison.qmd
+        text: Model comparison
+      - href: https://marce10.github.io/SqueakID/
+        text: SqueakID (software)
+    right:
+      - icon: github
+        href: https://github.com/maRce10/rat_vocalization_alcohol
+        aria-label: GitHub repository
+  page-footer:
+    center: "Centro de Investigación en Neurociencias, Universidad de Costa Rica"
+
+format:
+  html:
+    theme: cosmo
+    css: styles.css
+    toc: true
+    toc-depth: 3
+    fig-align: center
+    code-copy: true
+    fig-dpi: 300

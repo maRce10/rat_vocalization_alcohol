@@ -1,0 +1,5 @@
+condition,set,recordings,hours,calls_50khz,calls_22khz
+Home cage with bedding,test,29,5.5,3916,14
+Home cage with bedding,train,92,17.1,13032,51
+Open field without bedding,test,4,1.6,1166,46
+Open field without bedding,train,8,4.8,9800,262

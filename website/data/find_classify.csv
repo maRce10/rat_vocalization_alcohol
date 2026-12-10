@@ -1,0 +1,8 @@
+approach,recall,precision,subtype_accuracy,kappa,found_and_correct
+Piece detector alone,0.9432,0.8703,0.7741,0.6693,0.7301
++ image network for the pieces,0.9432,0.8703,0.7985,0.7055,0.7531
++ image network for the whole call,0.9432,0.8703,0.8137,0.7257,0.7674
+Box detector (YOLO) for the pieces,0.9432,0.8703,0.7834,0.6844,0.7388
+"Combination by gradient boosting, 4 copies",0.9414,0.8973,0.827,0.7427,0.7786
+"4 copies, all training recordings",0.9358,0.9071,0.8446,0.7686,0.7904
+"1 copy, all training recordings (in SqueakID)",0.9296,0.8916,0.8335,0.7524,0.7748

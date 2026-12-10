@@ -1,0 +1,5 @@
+approach,accuracy,balanced_accuracy,kappa
+Bird-sound model (Perch) + logistic regression,0.785,0.597,0.703
+Acoustic measurements + random forest,0.791,0.617,0.714
+"Two steps, pieces classified by random forest",0.809,0.688,0.739
+"Two steps, pieces classified by image network",0.87,0.788,0.823
