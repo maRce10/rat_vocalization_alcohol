@@ -32,6 +32,7 @@ We wanted models that answer two questions: **how many** calls of each kind are 
 ## How the work was done
 
 ```{mermaid}
+%%{init: {'flowchart': {'wrappingWidth': 700}}}%%
 flowchart LR
   A["<b>Recordings</b><br/>annotated call<br/>by call"] --> B["<b>Training</b><br/>of candidate models"]
   B --> C["<b>Comparison</b><br/>on recordings not<br/>used for training"]

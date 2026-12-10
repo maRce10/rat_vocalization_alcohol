@@ -10,6 +10,7 @@ we showed them many hours of [recordings](data.qmd) in which trained people had 
 what a call looks like. Then we checked them on recordings they had **never seen** during training.
 
 ```{mermaid}
+%%{init: {'flowchart': {'wrappingWidth': 700}}}%%
 flowchart LR
   A["Recordings<br/>(250 kHz)"] --> B["People mark<br/>every call"]
   B --> C["Quality control<br/>and curation"]
@@ -29,6 +30,7 @@ There are four kinds of models. All of them are **neural networks** (models made
 patterns from examples), except the false-positive filter, which is a simple statistical model.
 
 ```{mermaid}
+%%{init: {'flowchart': {'wrappingWidth': 700}}}%%
 flowchart TD
   S["Spectrogram"] --> C50["<b>50-kHz counter</b><br/>finds whole calls"]
   S --> C22["<b>22-kHz counter</b><br/>looks only at 15–35 kHz"]
@@ -79,6 +81,7 @@ counts without bedding but not with bedding, so it is only used for recordings w
 Classifying needs more detail, so it works in three steps:
 
 ```{mermaid}
+%%{init: {'flowchart': {'wrappingWidth': 700}}}%%
 flowchart LR
   S["Spectrogram"] --> D["<b>Piece detector</b><br/>finds each piece and<br/>its type (flat / trill / complex)"]
   D --> J["Pieces less than 5 ms<br/>apart → one call"]
