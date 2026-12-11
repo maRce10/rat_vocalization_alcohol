@@ -146,6 +146,7 @@ ul.task-list li input[type="checkbox"] {
   </ul></li>
   <li><a href="#removing-false-detections" id="toc-removing-false-detections" class="nav-link" data-scroll-target="#removing-false-detections">Removing false detections</a></li>
   <li><a href="#comparison-with-an-earlier-tool" id="toc-comparison-with-an-earlier-tool" class="nav-link" data-scroll-target="#comparison-with-an-earlier-tool">Comparison with an earlier tool</a></li>
+  <li><a href="#later-attempts-that-were-not-adopted" id="toc-later-attempts-that-were-not-adopted" class="nav-link" data-scroll-target="#later-attempts-that-were-not-adopted">Later attempts that were not adopted</a></li>
   <li><a href="#what-is-still-missing" id="toc-what-is-still-missing" class="nav-link" data-scroll-target="#what-is-still-missing">What is still missing</a></li>
   </ul>
 </nav>
@@ -612,6 +613,118 @@ How to read small differences
 <li>For <strong>22-kHz calls without bedding</strong> the earlier tool was slightly better. With only 46 test calls the two cannot be clearly told apart.</li>
 <li>Neither tool works for 22-kHz calls with bedding (not shown).</li>
 </ul>
+</section>
+<section id="later-attempts-that-were-not-adopted" class="level2">
+<h2 class="anchored" data-anchor-id="later-attempts-that-were-not-adopted">Later attempts that were not adopted</h2>
+<p>After the first release of SqueakID, several ideas from other tools (DeepSqueak, BirdNET, Perch) were tried, to see whether the subtypes could be improved further. They were compared on the training recordings, in three groups of sessions: each model was trained on two groups and scored on the third, on the calls it found itself.</p>
+<ul>
+<li><strong>Other views of the call:</strong> a spectrogram cut around the frequency of the call, several window lengths at once, a larger image network (EfficientNet), and models that also learn from their own predictions on calls they did not see (self-distillation). The best of these gave about 1.4 more correct subtypes per 100 calls found.</li>
+<li><strong>A detector trained with stronger variation</strong> in pitch, loudness and background. Alone it was no better; averaged with the current detector it found slightly more calls.</li>
+<li><strong>The image network of DeepSqueak</strong>, rebuilt and trained on the same calls, gave fewer correct subtypes than the network in SqueakID.</li>
+</ul>
+<p>The best detector and the best classifier were then trained on all the training recordings and run once on the 18 annotated test recordings of bedding set 1, with the rest of SqueakID unchanged:</p>
+<div class="cell">
+<div class="cell-output-display">
+<table class="caption-top table table-sm table-striped small">
+<colgroup>
+<col style="width: 24%">
+<col style="width: 6%">
+<col style="width: 8%">
+<col style="width: 4%">
+<col style="width: 14%">
+<col style="width: 15%">
+<col style="width: 10%">
+<col style="width: 14%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">Version</th>
+<th style="text-align: right;">Recall</th>
+<th style="text-align: right;">Precision</th>
+<th style="text-align: right;">F1</th>
+<th style="text-align: right;">Subtype accuracy</th>
+<th style="text-align: right;">Found and correct</th>
+<th style="text-align: right;">Count error</th>
+<th style="text-align: right;">Same subtype mix</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">SqueakID 0.8.0</td>
+<td style="text-align: right;">93 %</td>
+<td style="text-align: right;">89 %</td>
+<td style="text-align: right;">0.91</td>
+<td style="text-align: right;">83 %</td>
+<td style="text-align: right;">77 %</td>
+<td style="text-align: right;">336</td>
+<td style="text-align: right;">86 %</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">+ second detector, averaged</td>
+<td style="text-align: right;">93 %</td>
+<td style="text-align: right;">90 %</td>
+<td style="text-align: right;">0.92</td>
+<td style="text-align: right;">83 %</td>
+<td style="text-align: right;">78 %</td>
+<td style="text-align: right;">342</td>
+<td style="text-align: right;">85 %</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">+ new call classifier</td>
+<td style="text-align: right;">93 %</td>
+<td style="text-align: right;">89 %</td>
+<td style="text-align: right;">0.91</td>
+<td style="text-align: right;">84 %</td>
+<td style="text-align: right;">79 %</td>
+<td style="text-align: right;">354</td>
+<td style="text-align: right;">86 %</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Both changes</td>
+<td style="text-align: right;">93 %</td>
+<td style="text-align: right;">90 %</td>
+<td style="text-align: right;">0.92</td>
+<td style="text-align: right;">84 %</td>
+<td style="text-align: right;">79 %</td>
+<td style="text-align: right;">350</td>
+<td style="text-align: right;">86 %</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+<p><em>Count error</em> is the sum, over recordings and subtypes, of the difference between the number of calls given by the program and by people. <em>Same subtype mix</em> is the share of the subtype proportions of each recording that agrees with the annotations.</p>
+<ul>
+<li>The new classifier gave about <strong>one more correct subtype per 100 calls</strong> (95 % interval 0.5 to 1.7, by test sessions), but the <strong>counts per subtype were not better</strong>, which is what most studies use. It is also twice as slow per call.</li>
+<li>The second detector gave no clear gain on the test recordings and would double the time to find the calls.</li>
+</ul>
+<p>Finally, the decision settings of SqueakID (detection thresholds, weight of the call network against the sequence of pieces, and a correction per subtype) were tuned for the counts per subtype, again choosing on two groups of sessions and scoring on the third:</p>
+<div class="cell">
+<div class="cell-output-display">
+<table class="caption-top table table-sm table-striped small">
+<thead>
+<tr class="header">
+<th style="text-align: left;">Settings</th>
+<th style="text-align: right;">Count error</th>
+<th style="text-align: right;">Same subtype mix</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">SqueakID 0.8.0</td>
+<td style="text-align: right;">1780</td>
+<td style="text-align: right;">89 %</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Tuned for counts</td>
+<td style="text-align: right;">1991</td>
+<td style="text-align: right;">87 %</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+<p>The tuned settings were worse on the sessions they had not seen, and they changed a lot from one group to another: they fitted details of particular sessions. <strong>SqueakID keeps its models and settings.</strong> The limit now seems to be the training data (20 training sessions, and pieces that are hard to tell apart even for people, such as flat and trill), more than the models.</p>
 </section>
 <section id="what-is-still-missing" class="level2">
 <h2 class="anchored" data-anchor-id="what-is-still-missing">What is still missing</h2>

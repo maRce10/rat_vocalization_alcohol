@@ -1,0 +1,5 @@
+model,recall,precision,f1,subtype_acc_matched,found_and_correct,cell_abs_error,mean_prop_overlap
+SqueakID 0.8.0,0.9296,0.8916,0.9102,0.8335,0.7748,336.0,0.8552
+"+ second detector, averaged",0.9334,0.8983,0.9155,0.8304,0.7751,342.0,0.8487
++ new call classifier,0.9296,0.8916,0.9102,0.8447,0.7852,354.0,0.8554
+Both changes,0.9334,0.8983,0.9155,0.8424,0.7863,350.0,0.8632
