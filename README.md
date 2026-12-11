@@ -30,7 +30,7 @@ General information about the project (study system, goals, etc)
     the recordings, the training and the comparison of the models.
     Source in `website/`, training scripts in `scripts/detection/`.
   - **Software**: [SqueakID](https://marce10.github.io/SqueakID/), the
-    Windows program and R package that use the final models
+    program for Windows, Mac and Ubuntu that uses the final models
     ([repository](https://github.com/maRce10/SqueakID)). Versions up to
     0.5.0 were called “Analizar VUS” and were published here.
 
