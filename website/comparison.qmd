@@ -163,6 +163,46 @@ kable(data.frame(Calls = a$call_type, `Test recordings` = a$set, Tool = a$model,
 - For **22-kHz calls without bedding** the earlier tool was slightly better. With only 46 test calls the two cannot be clearly told apart.
 - Neither tool works for 22-kHz calls with bedding (not shown).
 
+## Later attempts that were not adopted
+
+After the first release of SqueakID, several ideas from other tools (DeepSqueak, BirdNET, Perch) were tried, to see whether the
+subtypes could be improved further. They were compared on the training recordings, in three groups of sessions: each model was
+trained on two groups and scored on the third, on the calls it found itself.
+
+- **Other views of the call:** a spectrogram cut around the frequency of the call, several window lengths at once, a larger
+  image network (EfficientNet), and models that also learn from their own predictions on calls they did not see (self-distillation).
+  The best of these gave about 1.4 more correct subtypes per 100 calls found.
+- **A detector trained with stronger variation** in pitch, loudness and background. Alone it was no better; averaged with the
+  current detector it found slightly more calls.
+- **The image network of DeepSqueak**, rebuilt and trained on the same calls, gave fewer correct subtypes than the network in SqueakID.
+
+The best detector and the best classifier were then trained on all the training recordings and run once on the 18 annotated test
+recordings of bedding set 1, with the rest of SqueakID unchanged:
+
+```{r}
+x <- rd("later_attempts.csv"); kable(data.frame(Version = x$model, Recall = pct(x$recall), Precision = pct(x$precision), F1 = f2(x$f1),
+  `Subtype accuracy` = pct(x$subtype_acc_matched), `Found and correct` = pct(x$found_and_correct), `Count error` = x$cell_abs_error,
+  `Same subtype mix` = pct(x$mean_prop_overlap), check.names = FALSE), align = "lrrrrrrr", row.names = FALSE)
+```
+
+*Count error* is the sum, over recordings and subtypes, of the difference between the number of calls given by the program and by
+people. *Same subtype mix* is the share of the subtype proportions of each recording that agrees with the annotations.
+
+- The new classifier gave about **one more correct subtype per 100 calls** (95 % interval 0.5 to 1.7, by test sessions), but the
+  **counts per subtype were not better**, which is what most studies use. It is also twice as slow per call.
+- The second detector gave no clear gain on the test recordings and would double the time to find the calls.
+
+Finally, the decision settings of SqueakID (detection thresholds, weight of the call network against the sequence of pieces, and a
+correction per subtype) were tuned for the counts per subtype, again choosing on two groups of sessions and scoring on the third:
+
+```{r}
+x <- rd("count_tuning.csv"); kable(data.frame(Settings = x$settings, `Count error` = x$count_error, `Same subtype mix` = pct(x$overlap), check.names = FALSE), align = "lrr", row.names = FALSE)
+```
+
+The tuned settings were worse on the sessions they had not seen, and they changed a lot from one group to another: they fitted
+details of particular sessions. **SqueakID keeps its models and settings.** The limit now seems to be the training data
+(20 training sessions, and pieces that are hard to tell apart even for people, such as flat and trill), more than the models.
+
 ## What is still missing
 
 - **22-kHz calls with bedding:** more annotated recordings are needed.

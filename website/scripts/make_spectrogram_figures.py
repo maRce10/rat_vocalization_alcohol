@@ -3,7 +3,7 @@ models learn from) and the detections of the installed counters / classifier. Ou
 import os, sys, numpy as np, pandas as pd, matplotlib; matplotlib.use("Agg"); import matplotlib.pyplot as plt
 from matplotlib.patches import Rectangle
 ROOT = os.path.expanduser("~/Dropbox/Projects/rat_vocalization_alcohol"); TD = os.path.expanduser("~/Dropbox/Projects/rat_usv_training_data")
-SW = os.path.expanduser("~/Dropbox/Projects/SqueakID")   # detection engine and installed models
+SW = os.path.expanduser("~/Dropbox/software/SqueakID")   # detection engine and installed models
 sys.path.insert(0, os.path.join(SW, "usvtools/inst/python")); import usvdetect as u
 M = os.path.join(SW, "usvtools/dist/modelos_usv"); F = os.path.join(ROOT, "website/figures")
 cal = pd.read_csv(os.path.join(TD, "data/processed/calls.csv")); c22 = pd.read_csv(os.path.join(TD, "data/processed/calls_22khz.csv"))

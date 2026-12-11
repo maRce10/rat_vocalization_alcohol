@@ -50,3 +50,11 @@ e["set"] = e["set"].map({"no_bedding": "No bedding", "bedding": "Bedding, set 2"
 
 # 6. whole-call counter against the detector of pieces: quality and speed
 t = rd("v3_light/test_comparison.csv"); t.columns = ["model"] + list(t.columns[1:]); save(t[["model", "recall", "precision", "f1", "count_ccc", "cpu_s_per_15min_4threads"]], "speed.csv")
+
+# 7. later attempts (v11: new detector and new call classifier, one-time test on the 18 annotated recordings of set 1; v12: settings tuned for counts)
+t = rd("v11_final/test_summary.csv").merge(rd("v11_final/test_count_agreement.csv"), on="method")
+t["model"] = t.method.map({"current": "SqueakID 0.8.0", "det_avg": "+ second detector, averaged", "cls_eff": "+ new call classifier", "candidate": "Both changes"})
+save(t[["model", "recall", "precision", "f1", "subtype_acc_matched", "found_and_correct", "cell_abs_error", "mean_prop_overlap"]], "later_attempts.csv")
+v = rd("v12_counts/summary.csv", index_col=0)["value"]
+save(pd.DataFrame([{"settings": "SqueakID 0.8.0", "count_error": v["error_default"], "overlap": v["overlap_default"]},
+                   {"settings": "Tuned for counts", "count_error": v["error_tuned"], "overlap": v["overlap_tuned"]}]), "count_tuning.csv")
