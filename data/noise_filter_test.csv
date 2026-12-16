@@ -1,0 +1,9 @@
+counter,group,recordings,calls,recall,precision,f1,count_error_pct
+SqueakID 0.8.0 (bedding option),All,33,5082,0.924,0.8671,0.8946,7.4774
+SqueakID 0.8.0 (bedding option),"Bedding, set 1",18,2868,0.9334,0.909,0.921,3.1729
+SqueakID 0.8.0 (bedding option),"Bedding, set 2",11,1048,0.9323,0.8754,0.903,9.3511
+SqueakID 0.8.0 (bedding option),No bedding,4,1166,0.8937,0.769,0.8267,16.3808
+"Noise filter, no bedding option",All,33,5082,0.8833,0.8987,0.8909,6.7887
+"Noise filter, no bedding option","Bedding, set 1",18,2868,0.9062,0.9373,0.9215,5.1953
+"Noise filter, no bedding option","Bedding, set 2",11,1048,0.8769,0.9072,0.8918,6.584
+"Noise filter, no bedding option",No bedding,4,1166,0.8328,0.8031,0.8177,10.8919

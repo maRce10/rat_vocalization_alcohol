@@ -1,0 +1,5 @@
+network,accuracy,balanced_accuracy
+ResNet-18 (in SqueakID),0.8152,0.7102
+EfficientNetV2-S,0.8189,0.7269
+ConvNeXt-Tiny,0.8174,0.7163
+Audio Spectrogram Transformer (AudioSet),0.8092,0.6934

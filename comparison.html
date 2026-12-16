@@ -146,7 +146,11 @@ ul.task-list li input[type="checkbox"] {
   </ul></li>
   <li><a href="#removing-false-detections" id="toc-removing-false-detections" class="nav-link" data-scroll-target="#removing-false-detections">Removing false detections</a></li>
   <li><a href="#comparison-with-an-earlier-tool" id="toc-comparison-with-an-earlier-tool" class="nav-link" data-scroll-target="#comparison-with-an-earlier-tool">Comparison with an earlier tool</a></li>
-  <li><a href="#later-attempts-that-were-not-adopted" id="toc-later-attempts-that-were-not-adopted" class="nav-link" data-scroll-target="#later-attempts-that-were-not-adopted">Later attempts that were not adopted</a></li>
+  <li><a href="#later-attempts-that-were-not-adopted" id="toc-later-attempts-that-were-not-adopted" class="nav-link" data-scroll-target="#later-attempts-that-were-not-adopted">Later attempts that were not adopted</a>
+  <ul class="collapse">
+  <li><a href="#stronger-image-networks" id="toc-stronger-image-networks" class="nav-link" data-scroll-target="#stronger-image-networks">Stronger image networks</a></li>
+  <li><a href="#one-counter-for-recordings-with-and-without-bedding" id="toc-one-counter-for-recordings-with-and-without-bedding" class="nav-link" data-scroll-target="#one-counter-for-recordings-with-and-without-bedding">One counter for recordings with and without bedding</a></li>
+  </ul></li>
   <li><a href="#what-is-still-missing" id="toc-what-is-still-missing" class="nav-link" data-scroll-target="#what-is-still-missing">What is still missing</a></li>
   </ul>
 </nav>
@@ -725,6 +729,277 @@ How to read small differences
 </div>
 </div>
 <p>The tuned settings were worse on the sessions they had not seen, and they changed a lot from one group to another: they fitted details of particular sessions. <strong>SqueakID keeps its models and settings.</strong> The limit now seems to be the training data (20 training sessions, and pieces that are hard to tell apart even for people, such as flat and trill), more than the models.</p>
+<section id="stronger-image-networks" class="level3">
+<h3 class="anchored" data-anchor-id="stronger-image-networks">Stronger image networks</h3>
+<p>The network that looks at the spectrogram of each call is a ResNet-18, a small and fairly old design. Three larger or newer networks took its place, with everything else unchanged, and were scored as above (three groups of sessions, two training runs each): a newer convolutional network (ConvNeXt), the larger network used before (EfficientNet), and a transformer trained on a large collection of everyday sounds (Audio Spectrogram Transformer, with the calls slowed down to fit its range).</p>
+<div class="cell">
+<div class="cell-output-display">
+<table class="caption-top table table-sm table-striped small">
+<colgroup>
+<col style="width: 51%">
+<col style="width: 21%">
+<col style="width: 27%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">Network</th>
+<th style="text-align: right;">Subtype accuracy</th>
+<th style="text-align: right;">Average over subtypes</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">ResNet-18 (in SqueakID)</td>
+<td style="text-align: right;">81.5 %</td>
+<td style="text-align: right;">71.0 %</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">EfficientNetV2-S</td>
+<td style="text-align: right;">81.9 %</td>
+<td style="text-align: right;">72.7 %</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">ConvNeXt-Tiny</td>
+<td style="text-align: right;">81.7 %</td>
+<td style="text-align: right;">71.6 %</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Audio Spectrogram Transformer (AudioSet)</td>
+<td style="text-align: right;">80.9 %</td>
+<td style="text-align: right;">69.3 %</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+<p>All differences are below half a correct subtype per 100 calls, and the transformer was worse. A more powerful network does not help with this amount of data, so <strong>SqueakID keeps the ResNet-18</strong>, which is also the fastest.</p>
+</section>
+<section id="one-counter-for-recordings-with-and-without-bedding" class="level3">
+<h3 class="anchored" data-anchor-id="one-counter-for-recordings-with-and-without-bedding">One counter for recordings with and without bedding</h3>
+<p>SqueakID asks whether the cage had bedding, and uses the answer to decide whether to apply the filter of false detections. The goal here was a single counter that does not need this answer. The noise of bedding is not constant: it comes from the substrate when the rats move, as short broadband clicks (<em>impacts</em>) that come in bursts. Measuring them in the training recordings showed that the two bedding sets are very different:</p>
+<div class="cell">
+<div class="cell-output-display">
+<table class="caption-top table table-sm table-striped small">
+<colgroup>
+<col style="width: 21%">
+<col style="width: 10%">
+<col style="width: 27%">
+<col style="width: 40%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">Recordings</th>
+<th style="text-align: right;">Number</th>
+<th style="text-align: right;">Impacts per second</th>
+<th style="text-align: right;">Time without movement noise</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">Bedding, set 1</td>
+<td style="text-align: right;">54</td>
+<td style="text-align: right;">1.7</td>
+<td style="text-align: right;">94 %</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Bedding, set 2</td>
+<td style="text-align: right;">31</td>
+<td style="text-align: right;">128.3</td>
+<td style="text-align: right;">39 %</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">No bedding</td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">0.8</td>
+<td style="text-align: right;">97 %</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+<p>Set 1 is as quiet as the recordings without bedding; set 2 has dense noise, and two thirds of its calls overlap with impacts. Three ways of dealing with it were tried on the 50-kHz counter: removing the impacts from the spectrogram before the counter sees it, adding movement noise from set 2 to quiet recordings during training, and both. The best was a <strong>gentle filter</strong> that only acts on the moments with impacts. In the three groups of training sessions it helped in set 2 and did not harm the other recordings:</p>
+<div class="cell">
+<div class="cell-output-display">
+<table class="caption-top table table-sm table-striped small">
+<colgroup>
+<col style="width: 30%">
+<col style="width: 21%">
+<col style="width: 10%">
+<col style="width: 14%">
+<col style="width: 7%">
+<col style="width: 17%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">Version</th>
+<th style="text-align: left;">Recordings</th>
+<th style="text-align: right;">Recall</th>
+<th style="text-align: right;">Precision</th>
+<th style="text-align: right;">F1</th>
+<th style="text-align: right;">Count error</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">As in SqueakID 0.8.0</td>
+<td style="text-align: left;">Bedding, set 1</td>
+<td style="text-align: right;">90 %</td>
+<td style="text-align: right;">93 %</td>
+<td style="text-align: right;">0.91</td>
+<td style="text-align: right;">6.5 %</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">As in SqueakID 0.8.0</td>
+<td style="text-align: left;">Bedding, set 2</td>
+<td style="text-align: right;">84 %</td>
+<td style="text-align: right;">83 %</td>
+<td style="text-align: right;">0.84</td>
+<td style="text-align: right;">13.0 %</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">As in SqueakID 0.8.0</td>
+<td style="text-align: left;">No bedding</td>
+<td style="text-align: right;">87 %</td>
+<td style="text-align: right;">88 %</td>
+<td style="text-align: right;">0.87</td>
+<td style="text-align: right;">6.1 %</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">With noise filter</td>
+<td style="text-align: left;">Bedding, set 1</td>
+<td style="text-align: right;">90 %</td>
+<td style="text-align: right;">92 %</td>
+<td style="text-align: right;">0.91</td>
+<td style="text-align: right;">5.7 %</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">With noise filter</td>
+<td style="text-align: left;">Bedding, set 2</td>
+<td style="text-align: right;">84 %</td>
+<td style="text-align: right;">86 %</td>
+<td style="text-align: right;">0.85</td>
+<td style="text-align: right;">10.6 %</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">With noise filter</td>
+<td style="text-align: left;">No bedding</td>
+<td style="text-align: right;">87 %</td>
+<td style="text-align: right;">88 %</td>
+<td style="text-align: right;">0.87</td>
+<td style="text-align: right;">5.6 %</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+<p>The filter of false detections also did not harm any group when applied to every recording, so the question about bedding was no longer needed. This counter (gentle filter, filter of false detections on every recording) was trained on all the training recordings and run <strong>once</strong> on the test recordings, against SqueakID 0.8.0 used with the right answer about bedding:</p>
+<div class="cell">
+<div class="cell-output-display">
+<table class="caption-top table table-sm table-striped small">
+<colgroup>
+<col style="width: 36%">
+<col style="width: 17%">
+<col style="width: 6%">
+<col style="width: 8%">
+<col style="width: 11%">
+<col style="width: 5%">
+<col style="width: 13%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">Counter</th>
+<th style="text-align: left;">Recordings</th>
+<th style="text-align: right;">Calls</th>
+<th style="text-align: right;">Recall</th>
+<th style="text-align: right;">Precision</th>
+<th style="text-align: right;">F1</th>
+<th style="text-align: right;">Count error</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">SqueakID 0.8.0 (bedding option)</td>
+<td style="text-align: left;">All</td>
+<td style="text-align: right;">5082</td>
+<td style="text-align: right;">92 %</td>
+<td style="text-align: right;">87 %</td>
+<td style="text-align: right;">0.89</td>
+<td style="text-align: right;">7.5 %</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">SqueakID 0.8.0 (bedding option)</td>
+<td style="text-align: left;">Bedding, set 1</td>
+<td style="text-align: right;">2868</td>
+<td style="text-align: right;">93 %</td>
+<td style="text-align: right;">91 %</td>
+<td style="text-align: right;">0.92</td>
+<td style="text-align: right;">3.2 %</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">SqueakID 0.8.0 (bedding option)</td>
+<td style="text-align: left;">Bedding, set 2</td>
+<td style="text-align: right;">1048</td>
+<td style="text-align: right;">93 %</td>
+<td style="text-align: right;">88 %</td>
+<td style="text-align: right;">0.90</td>
+<td style="text-align: right;">9.4 %</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">SqueakID 0.8.0 (bedding option)</td>
+<td style="text-align: left;">No bedding</td>
+<td style="text-align: right;">1166</td>
+<td style="text-align: right;">89 %</td>
+<td style="text-align: right;">77 %</td>
+<td style="text-align: right;">0.83</td>
+<td style="text-align: right;">16.4 %</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Noise filter, no bedding option</td>
+<td style="text-align: left;">All</td>
+<td style="text-align: right;">5082</td>
+<td style="text-align: right;">88 %</td>
+<td style="text-align: right;">90 %</td>
+<td style="text-align: right;">0.89</td>
+<td style="text-align: right;">6.8 %</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Noise filter, no bedding option</td>
+<td style="text-align: left;">Bedding, set 1</td>
+<td style="text-align: right;">2868</td>
+<td style="text-align: right;">91 %</td>
+<td style="text-align: right;">94 %</td>
+<td style="text-align: right;">0.92</td>
+<td style="text-align: right;">5.2 %</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Noise filter, no bedding option</td>
+<td style="text-align: left;">Bedding, set 2</td>
+<td style="text-align: right;">1048</td>
+<td style="text-align: right;">88 %</td>
+<td style="text-align: right;">91 %</td>
+<td style="text-align: right;">0.89</td>
+<td style="text-align: right;">6.6 %</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Noise filter, no bedding option</td>
+<td style="text-align: left;">No bedding</td>
+<td style="text-align: right;">1166</td>
+<td style="text-align: right;">83 %</td>
+<td style="text-align: right;">80 %</td>
+<td style="text-align: right;">0.82</td>
+<td style="text-align: right;">10.9 %</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+<ul>
+<li>Overall the two counters are equal (difference in F1 −0.004, 95 % interval −0.014 to +0.003, by test sessions).</li>
+<li>The new counter <strong>finds fewer calls</strong> but makes fewer false detections. In set 2, where the filter was expected to help, its F1 was slightly lower (−0.013, −0.033 to 0.000): the gain seen on the training recordings did not carry over.</li>
+<li>Its count errors were smaller in set 2 and without bedding, but not clearly so, and larger in set 1 (+2.1 points, 0.2 to 3.7).</li>
+</ul>
+<p>A single counter without the question about bedding is therefore possible at about the same performance, but it is not better. <strong>SqueakID keeps its counter and the bedding option.</strong></p>
+</section>
 </section>
 <section id="what-is-still-missing" class="level2">
 <h2 class="anchored" data-anchor-id="what-is-still-missing">What is still missing</h2>
