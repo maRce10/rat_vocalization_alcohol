@@ -1,0 +1,7 @@
+version,group,recall,precision,f1,count_error_pct
+As in SqueakID 0.8.0,"Bedding, set 1",0.8976,0.9264,0.9118,6.4895
+As in SqueakID 0.8.0,"Bedding, set 2",0.8414,0.8319,0.8366,12.9636
+As in SqueakID 0.8.0,No bedding,0.8689,0.8803,0.8745,6.051
+With noise filter,"Bedding, set 1",0.9032,0.9175,0.9103,5.6553
+With noise filter,"Bedding, set 2",0.8432,0.8554,0.8493,10.6133
+With noise filter,No bedding,0.8703,0.8757,0.873,5.5918

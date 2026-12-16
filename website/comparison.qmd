@@ -203,6 +203,60 @@ The tuned settings were worse on the sessions they had not seen, and they change
 details of particular sessions. **SqueakID keeps its models and settings.** The limit now seems to be the training data
 (20 training sessions, and pieces that are hard to tell apart even for people, such as flat and trill), more than the models.
 
+### Stronger image networks
+
+The network that looks at the spectrogram of each call is a ResNet-18, a small and fairly old design. Three larger or newer
+networks took its place, with everything else unchanged, and were scored as above (three groups of sessions, two training runs each):
+a newer convolutional network (ConvNeXt), the larger network used before (EfficientNet), and a transformer trained on a large
+collection of everyday sounds (Audio Spectrogram Transformer, with the calls slowed down to fit its range).
+
+```{r}
+x <- rd("networks.csv"); kable(data.frame(Network = x$network, `Subtype accuracy` = sprintf("%.1f %%", 100 * x$accuracy),
+  `Average over subtypes` = sprintf("%.1f %%", 100 * x$balanced_accuracy), check.names = FALSE), align = "lrr", row.names = FALSE)
+```
+
+All differences are below half a correct subtype per 100 calls, and the transformer was worse. A more powerful network does not help
+with this amount of data, so **SqueakID keeps the ResNet-18**, which is also the fastest.
+
+### One counter for recordings with and without bedding
+
+SqueakID asks whether the cage had bedding, and uses the answer to decide whether to apply the filter of false detections. The goal
+here was a single counter that does not need this answer. The noise of bedding is not constant: it comes from the substrate when the
+rats move, as short broadband clicks (*impacts*) that come in bursts. Measuring them in the training recordings showed that the two
+bedding sets are very different:
+
+```{r}
+x <- rd("movement_noise.csv"); kable(data.frame(`Recordings` = x$group, `Number` = x$recordings, `Impacts per second` = sprintf("%.1f", x$impacts_per_s),
+  `Time without movement noise` = sprintf("%.0f %%", x$quiet_pct), check.names = FALSE), align = "lrrr", row.names = FALSE)
+```
+
+Set 1 is as quiet as the recordings without bedding; set 2 has dense noise, and two thirds of its calls overlap with impacts.
+Three ways of dealing with it were tried on the 50-kHz counter: removing the impacts from the spectrogram before the counter sees it,
+adding movement noise from set 2 to quiet recordings during training, and both. The best was a **gentle filter** that only acts on the
+moments with impacts. In the three groups of training sessions it helped in set 2 and did not harm the other recordings:
+
+```{r}
+x <- rd("noise_filter_cv.csv"); kable(data.frame(Version = x$version, Recordings = x$group, Recall = pct(x$recall), Precision = pct(x$precision),
+  F1 = f2(x$f1), `Count error` = sprintf("%.1f %%", x$count_error_pct), check.names = FALSE), align = "llrrrr", row.names = FALSE)
+```
+
+The filter of false detections also did not harm any group when applied to every recording, so the question about bedding was no
+longer needed. This counter (gentle filter, filter of false detections on every recording) was trained on all the training recordings
+and run **once** on the test recordings, against SqueakID 0.8.0 used with the right answer about bedding:
+
+```{r}
+x <- rd("noise_filter_test.csv"); kable(data.frame(Counter = x$counter, Recordings = x$group, Calls = x$calls, Recall = pct(x$recall), Precision = pct(x$precision),
+  F1 = f2(x$f1), `Count error` = sprintf("%.1f %%", x$count_error_pct), check.names = FALSE), align = "llrrrrr", row.names = FALSE)
+```
+
+- Overall the two counters are equal (difference in F1 −0.004, 95 % interval −0.014 to +0.003, by test sessions).
+- The new counter **finds fewer calls** but makes fewer false detections. In set 2, where the filter was expected to help, its F1 was
+  slightly lower (−0.013, −0.033 to 0.000): the gain seen on the training recordings did not carry over.
+- Its count errors were smaller in set 2 and without bedding, but not clearly so, and larger in set 1 (+2.1 points, 0.2 to 3.7).
+
+A single counter without the question about bedding is therefore possible at about the same performance, but it is not better.
+**SqueakID keeps its counter and the bedding option.**
+
 ## What is still missing
 
 - **22-kHz calls with bedding:** more annotated recordings are needed.

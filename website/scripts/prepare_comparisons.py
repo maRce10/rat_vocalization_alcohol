@@ -1,6 +1,6 @@
 """Collect the saved test results of every model round (output/*) into the tables of the model comparison page.
 The site uses no project names: C3188 = "Bedding, set 1", bedding = "Bedding, set 2", no_bedding = "No bedding".
-Output: website/data/{manual_limits,find_classify,counters,filters,earlier_tool,speed}.csv"""
+Output: website/data/*.csv (one table per section of the comparison page)"""
 import os, pandas as pd
 P = os.path.expanduser("~/Dropbox/Projects/rat_vocalization_alcohol"); O = os.path.join(P, "output"); W = os.path.join(P, "website/data")
 rd = lambda f, **k: pd.read_csv(os.path.join(O, f), **k)
@@ -58,3 +58,15 @@ save(t[["model", "recall", "precision", "f1", "subtype_acc_matched", "found_and_
 v = rd("v12_counts/summary.csv", index_col=0)["value"]
 save(pd.DataFrame([{"settings": "SqueakID 0.8.0", "count_error": v["error_default"], "overlap": v["overlap_default"]},
                    {"settings": "Tuned for counts", "count_error": v["error_tuned"], "overlap": v["overlap_tuned"]}]), "count_tuning.csv")
+
+# 8. stronger image networks for the subtype of each call (v13; 3 groups of sessions, 2 seeds)
+save(rd("v13_backbones/summary.csv"), "networks.csv")
+
+# 9. movement noise and one counter for all recordings (v14)
+b = rd("v14_noise/bouts_summary.csv"); save(b[["group", "recordings", "impacts_per_s", "quiet_pct"]], "movement_noise.csv")
+cv = rd("v14_counter/50_summary.csv"); cv = cv[cv.version.isin(["base", "gfilt"]) & (cv.group != "All")]
+cv["version"] = cv.version.map({"base": "As in SqueakID 0.8.0", "gfilt": "With noise filter"})
+save(cv[["version", "group", "recall", "precision", "f1", "count_error_pct"]], "noise_filter_cv.csv")
+ts = rd("v14_final/test_summary.csv"); ts["counter"] = ts.counter.map({"SqueakID 0.8.0 (bedding option)": "SqueakID 0.8.0 (bedding option)",
+                                                                      "gentle filter, no bedding option": "Noise filter, no bedding option"})
+save(ts[["counter", "group", "recordings", "calls", "recall", "precision", "f1", "count_error_pct"]], "noise_filter_test.csv")
